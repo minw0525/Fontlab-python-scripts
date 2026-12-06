@@ -177,15 +177,15 @@
         "TypeRig"
       ],
       "entrypoint": "Generate_Hangeul_Composition.py",
-      "source_ref": "51dd362587ec8dc45a5746976ae120df5050b0c2",
+      "source_ref": "fbc16eb8bb8d34e7e8183dcda49dc2e710ede870",
       "files": [
         {
           "source": "FL8 Scripts/Generate_Hangeul_Composition.py",
           "target": "Generate_Hangeul_Composition.py",
-          "sha256": "4b46832e1b4f6c991886e1809a95a9e3ed249ad2f57423108aa304f6248ec320"
+          "sha256": "e45cc658110272d413caba3619c9aa1b10411da23c4d4a307ac676c14a1f1361"
         }
       ],
-      "version": "1.12.0"
+      "version": "1.13.0"
     },
     {
       "id": "jitter-glyphs",
