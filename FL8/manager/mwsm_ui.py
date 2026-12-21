@@ -122,6 +122,13 @@ class ManagerWindow:
             tabs.addSpacing(10)
         tabs.addStretch()
         layout.addLayout(tabs)
+        # Qt sizes checkable buttons using the regular font even when :checked is bold.
+        for control in self.tabs.values():
+            control.ensurePolished()
+            bold = QtGui.QFont(value(control, 'font'))
+            bold.setBold(True)
+            width = QtGui.QFontMetrics(bold).width(value(control, 'text'))
+            control.setMinimumWidth(width + 30)  # 12px padding + 1px border + 2px clearance per side
         toolbar = QtGui.QHBoxLayout()
         toolbar.setSpacing(4)
         self.filters = {}

@@ -41,6 +41,7 @@ RAW = 'https://raw.githubusercontent.com/' + REPOSITORY + '/'
 CATALOG_URL = RAW + 'main/FL8/manifest.json'
 RUNTIME_VERSION = '0.3.1'
 HTTPS_FALLBACK = None
+MANAGER_REPAIR = None  # Only a standalone installer can pin an exact replacement pair.
 MAX_FILE = 32 * 1024 * 1024
 MAX_PACKAGE = 100 * 1024 * 1024
 MARKER = '# MW Script Manager owned wrapper v1\n'
@@ -654,7 +655,9 @@ class Store:
                 raise ManagerError('설치 버전보다 높은 버전만 업데이트할 수 있습니다.')
             key = ('manager' if manager else 'packages/' + package_id) + '/' + p['version']
             fingerprint = digest(json_bytes(sorted(p['files'], key=lambda f: f['target'])))
-            if key in state['history'] and state['history'][key] != fingerprint:
+            previous = state['history'].get(key)
+            pinned_repair = manager and repair and MANAGER_REPAIR == (p['version'], previous, fingerprint)
+            if previous is not None and previous != fingerprint and not pinned_repair:
                 # Compare the original repository paths for installs predating the FL8 move.
                 old_prefix = 'manager/' if manager else 'FL8 Scripts/'
                 new_prefix = 'FL8/manager/' if manager else 'FL8/Scripts/'

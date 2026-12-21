@@ -81,7 +81,12 @@ def generate(manager_ref, scripts_ref, source_root, output):
         if local != remote:
             raise ValueError('Manager must be committed and published before catalog generation: ' + source)
         manager['files'].append({'source': source, 'target': name, 'sha256': digest(remote)})
-    manager = release_record(manager, baseline['manager'], 'manager')
+    from build_installer import TAB_FIX
+    previous = baseline['manager']
+    def fingerprint(record):
+        return digest(json_bytes(sorted(record['files'], key=lambda f: f['target'])))
+    if previous['version'] != RUNTIME_VERSION or (RUNTIME_VERSION, fingerprint(previous), fingerprint(manager)) != TAB_FIX:
+        manager = release_record(manager, previous, 'manager')
     m = validate_manifest({'schema_version': 1, 'repository': REPOSITORY, 'manager': manager, 'scripts': scripts, 'extensions': extensions})
     output.write_bytes(json_bytes(m))
     print('Verified and wrote', output)

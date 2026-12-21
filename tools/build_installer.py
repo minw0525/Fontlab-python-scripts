@@ -5,6 +5,12 @@ import runpy
 ROOT = Path(__file__).resolve().parents[1] / 'FL8'
 
 
+# The only same-version replacement: original 0.3.1 to the tab width fix.
+TAB_FIX = ('0.3.1',
+           '1ab89be36e7d38431f305cc898343594def405c3d7a1fb47a8941f9b2a568e17',
+           '2927930daa7d3c5817fb6a5df6a01307e18bb4c6950e116d3104e8b8c187e39d')
+
+
 def build():
     version = runpy.run_path(str(ROOT / 'manager' / 'mwsm_core.py'))['RUNTIME_VERSION']
     sources = {name: (ROOT / 'manager' / (name + '.py')).read_text(encoding='utf-8')
@@ -31,6 +37,7 @@ def _mw_install():
             except Exception:
                 del sys.modules[name]
                 raise
+    sys.modules["mwsm_core"].MANAGER_REPAIR = %r
     from mwsm_host import environment
     from mwsm_ui import show_manager
     return show_manager(environment(), bootstrap=True)
@@ -45,7 +52,7 @@ except Exception as exc:
     except ImportError:
         pass
     raise
-''' % (sources, version)
+''' % (sources, version, TAB_FIX if version == TAB_FIX[0] else None)
 
 
 if __name__ == '__main__':
