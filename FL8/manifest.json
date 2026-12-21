@@ -578,12 +578,12 @@
       ],
       "requirements": [],
       "entrypoint": "Sort_Text_by_Form.py",
-      "source_ref": "1408fa8cef21bee0ae7c023afe87885307698943",
+      "source_ref": "8479aac4158c216182236eec682f7534f9b45c95",
       "files": [
         {
           "source": "FL8/Scripts/Sort_Text_by_Form.py",
           "target": "Sort_Text_by_Form.py",
-          "sha256": "2ff470c266f869a1ef572da612c30c24866c65ce1e1405274d44ec88734990d8"
+          "sha256": "5520c72bef9a0ba514461e6b59086e0dac61da7d6b8e6b824cef6fa4ac43386b"
         },
         {
           "source": "FL8/Scripts/LICENSE.txt",
@@ -596,7 +596,7 @@
           "sha256": "d3432fc11b40f9d86f252dad62a30ccd73f89a9c601733cc0793126c6d936acc"
         }
       ],
-      "version": "1.1.2"
+      "version": "1.1.3"
     },
     {
       "id": "toolbox-utilities",
