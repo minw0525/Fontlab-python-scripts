@@ -42,12 +42,12 @@
         "TypeRig"
       ],
       "entrypoint": "Adhesiontext_Korean.py",
-      "source_ref": "1408fa8cef21bee0ae7c023afe87885307698943",
+      "source_ref": "ba09bc988b3f95c24da6ee5291d5ac8d25eb9628",
       "files": [
         {
           "source": "FL8/Scripts/Adhesiontext_Korean.py",
           "target": "Adhesiontext_Korean.py",
-          "sha256": "3342500af69cb5951d7e58c37a7b658ba74b1d07e7c2544bf1a59f12885610cd"
+          "sha256": "c7392390455a638d4f82e0cc4e7d6ee19d42ed73737d61761424ed026ab476c6"
         },
         {
           "source": "FL8/Scripts/adhesiontext_korean/Korean Dictionary.txt",
@@ -62,7 +62,7 @@
         {
           "source": "FL8/Scripts/adhesiontext_korean/app.py",
           "target": "adhesiontext_korean/app.py",
-          "sha256": "5096fc13b18d9ff819c66f714af4e0488f3e6473a618731806809a3b21bfbe2d"
+          "sha256": "908d15a3005ed3dd88a431d71994ce609c2f35d47ee25cecd3a2f4b1e1315f72"
         },
         {
           "source": "FL8/Scripts/LICENSE.txt",
@@ -80,7 +80,7 @@
           "sha256": "63587bd1da066dd73f4c97cc20123d6c0b37d2c9058bd30a89a17a9cbe1707ac"
         }
       ],
-      "version": "1.0.2"
+      "version": "1.0.3"
     },
     {
       "id": "check-negative-side-bearing",
