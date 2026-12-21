@@ -2,28 +2,28 @@
   "schema_version": 1,
   "repository": "minw0525/Fontlab-python-scripts",
   "manager": {
-    "version": "0.2.4",
-    "source_ref": "1408fa8cef21bee0ae7c023afe87885307698943",
+    "version": "0.3.0",
+    "source_ref": "6f8421fd235d0dd26f34716eb1de49fea8dcdb83",
     "files": [
       {
         "source": "FL8/manager/main.py",
         "target": "main.py",
-        "sha256": "ac500bf1d08bbf7b6ccc2eabaf0a8de4a378ef9b012e07b2a5616f247185fb4f"
+        "sha256": "2c6ffa454dae602177e79e86493d33495879b518aea8eb83edb68a2b6968e091"
       },
       {
         "source": "FL8/manager/mwsm_core.py",
         "target": "mwsm_core.py",
-        "sha256": "32176aa49a6d28afdc6359f92db361cb23677c142c465f94d9dcbc832f9074e3"
+        "sha256": "e2846cfe7d7843c940af5a46467355e69a7d82bf98d3195d5e30db35856e2c3a"
       },
       {
         "source": "FL8/manager/mwsm_host.py",
         "target": "mwsm_host.py",
-        "sha256": "c7b92a840016bffdb7e6b2d4d76b5123ff0115699eca3ec9f6ad9f7eb9e5b3fa"
+        "sha256": "0fd390c95dc2eacdaf398f5eb3e41a67c300170d8afbb920afa03589683a729e"
       },
       {
         "source": "FL8/manager/mwsm_ui.py",
         "target": "mwsm_ui.py",
-        "sha256": "a652223fbd6092c53d023dd68b9ca729d1516621b69c85ac0445f0f1b6f1db01"
+        "sha256": "af7e35a8f63dd49811f26713afd6c321a4e7a48b341af99f154c45114f3ca84d"
       }
     ]
   },
@@ -626,6 +626,24 @@
         }
       ],
       "version": "1.5.1"
+    }
+  ],
+  "extensions": [
+    {
+      "kind": "extension",
+      "id": "script-shelf",
+      "name": "Script Shelf",
+      "description": "자주 쓰는 스크립트를 패널에 등록하고 드래그로 순서를 바꿉니다. 패널은 도크에 붙이거나 별도 창으로 띄울 수 있습니다.",
+      "entrypoint": "fl8_script_shelf.py",
+      "source_ref": "6f8421fd235d0dd26f34716eb1de49fea8dcdb83",
+      "files": [
+        {
+          "source": "FL8/Extensions/Script Shelf/Script Shelf.vfpy",
+          "target": "fl8_script_shelf.py",
+          "sha256": "0bb0989b24ce54587eb750ed02328effef922dd2ab7e52f32ee50ac4df84bbf4"
+        }
+      ],
+      "version": "1.0.0"
     }
   ]
 }
