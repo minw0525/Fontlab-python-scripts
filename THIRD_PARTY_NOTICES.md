@@ -7,7 +7,7 @@
 [Ryan Rho와 Hyunwoo Cho의 Hangulpy](https://github.com/rhobot/Hangulpy/blob/c019b507901718a7fdbe17ca4ec5b8ed2379f0cb/Hangulpy.py)에서 유래한 한글 판별 및 자모 처리 코드에 [MIT 원문과 저작권 고지](FL8/Scripts/LICENSES/Hangulpy-MIT.txt)를 적용합니다.
 
 - [Check Hangeul Module](FL8/Scripts/Check_Hangeul_Module.py)
-- Generate Hangeul Composition · [FL8](FL8/Scripts/Generate_Hangeul_Composition.py) · [FL9](FL9/Scripts/Generate_Hangeul_Composition.py) · [FL9에 포함된 MIT 고지](FL9/Scripts/LICENSES/Hangulpy-MIT.txt)
+- [Generate Hangeul Composition](FL8/Scripts/Generate_Hangeul_Composition.py) (FL8·FL9 공용)
 - [Sort Text by Form](FL8/Scripts/Sort_Text_by_Form.py)
 - [Adhesiontext Korean](FL8/Scripts/adhesiontext_korean/app.py)
 

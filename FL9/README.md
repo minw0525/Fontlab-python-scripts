@@ -23,14 +23,16 @@
 
 ## 일반 스크립트
 
-[Scripts](Scripts/)의 원하는 `.py`를 FontLab 9 사용자 데이터 폴더의 `Scripts`에 복사하고 재시작한 뒤 **Script** 메뉴에서 실행합니다. 세 스크립트에는 [TypeRig](https://github.com/kateliev/TypeRig)이 필요합니다. Script Shelf에 등록할 때는 파일을 계속 보관할 위치에서 선택하세요.
+아래 세 스크립트는 [FL8 원본](../FL8/Scripts/)을 그대로 사용하며 [TypeRig](https://github.com/kateliev/TypeRig)이 필요합니다. 원하는 `.py` 파일을 FontLab 9 사용자 데이터 폴더의 `Scripts`에 복사하고 재시작한 뒤 **Script** 메뉴에서 실행합니다.
+
+Script Shelf에는 기본 스크립트가 없습니다. 기존에 등록한 버튼은 유지됩니다. 버튼을 추가하려면 **+** 를 누르고 보관할 위치에 있는 스크립트를 선택하세요.
 
 | 스크립트 | 용도 |
 | --- | --- |
-| [Generate Hangeul Composition](Scripts/Generate_Hangeul_Composition.py) | 선택한 초성·중성·종성으로 한글 문자열을 만듭니다. |
-| [Generate Shuffled String](Scripts/Generate_Shuffled_String.py) | 글리프 순서를 무작위로 섞어 문자열을 만듭니다. |
-| [Build Hangul Reference Masks](Scripts/Build_Hangul_Reference_Masks.py) | 한글 글리프에 참조용 마스크를 만듭니다. |
+| [Generate Hangeul Composition](../FL8/Scripts/Generate_Hangeul_Composition.py) | 선택한 초성·중성·종성으로 한글 문자열을 만듭니다. |
+| [Generate Shuffled String](../FL8/Scripts/Generate_Shuffled_String.py) | 글리프 순서를 무작위로 섞어 문자열을 만듭니다. |
+| [Build Hangul Reference Masks](../FL8/Scripts/Build_Hangul_Reference_Masks.py) | 한글 글리프에 참조용 마스크를 만듭니다. |
 
 ## 라이선스
 
-직접 작성한 코드는 [MIT](LICENSE.txt)로 배포합니다. Generate Hangeul Composition의 한글 처리 코드에는 [Hangulpy 고지](Scripts/LICENSES/Hangulpy-MIT.txt)가 포함됩니다. [외부 코드 및 데이터 출처](../THIRD_PARTY_NOTICES.md)
+직접 작성한 코드는 [MIT](LICENSE.txt)로 배포합니다. Generate Hangeul Composition의 한글 처리 코드에는 [Hangulpy 고지](../FL8/Scripts/LICENSES/Hangulpy-MIT.txt)가 포함됩니다. [외부 코드 및 데이터 출처](../THIRD_PARTY_NOTICES.md)
