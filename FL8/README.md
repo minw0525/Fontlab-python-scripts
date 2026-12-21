@@ -10,6 +10,8 @@
 
 매니저는 **Scripts → MW Manager**에서 다시 엽니다. 설치한 항목이 메뉴에 없으면 **Scripts → Refresh Scripts**를 누릅니다.
 
+<img src="../Documentation/images/FL8/mw-manager.png" alt="MW Manager의 Scripts 탭에서 스크립트 두 개를 선택한 화면" width="640">
+
 ### 필요 환경
 
 - 설치 시 인터넷 연결 필요
@@ -21,6 +23,8 @@
 ### [Script Shelf](Extensions/Script%20Shelf/)
 
 자주 쓰는 스크립트를 버튼으로 등록해 실행하는 패널입니다.
+
+<img src="../Documentation/images/FL8/script-shelf.png" alt="FontLab 8의 History 패널 아래에 스크립트 버튼 세 개를 등록한 Script Shelf" width="260">
 
 1. MW Manager의 **Extensions** 탭에서 **Script Shelf**를 선택하고 **선택한 1개 설치**를 누릅니다.
 2. FontLab 8을 재시작합니다.
