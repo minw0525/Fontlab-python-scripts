@@ -2,26 +2,26 @@
   "schema_version": 1,
   "repository": "minw0525/Fontlab-python-scripts",
   "manager": {
-    "version": "0.2.2",
-    "source_ref": "c06bf2533d7d7a6a6f1ef5138b9964a7efa2b0fc",
+    "version": "0.2.3",
+    "source_ref": "8b4db4badf2afea843235194872cfdfc3570f1db",
     "files": [
       {
-        "source": "manager/main.py",
+        "source": "FL8/manager/main.py",
         "target": "main.py",
         "sha256": "ac500bf1d08bbf7b6ccc2eabaf0a8de4a378ef9b012e07b2a5616f247185fb4f"
       },
       {
-        "source": "manager/mwsm_core.py",
+        "source": "FL8/manager/mwsm_core.py",
         "target": "mwsm_core.py",
-        "sha256": "2c9969478c3a24a59daf4bf6c7c39db4645a3a0c513369976ae3d65ad6988d75"
+        "sha256": "30727c4f4443c95d4c1a47690f4c450e9970c33782aea4536265aced1596b73c"
       },
       {
-        "source": "manager/mwsm_host.py",
+        "source": "FL8/manager/mwsm_host.py",
         "target": "mwsm_host.py",
         "sha256": "c7b92a840016bffdb7e6b2d4d76b5123ff0115699eca3ec9f6ad9f7eb9e5b3fa"
       },
       {
-        "source": "manager/mwsm_ui.py",
+        "source": "FL8/manager/mwsm_ui.py",
         "target": "mwsm_ui.py",
         "sha256": "a652223fbd6092c53d023dd68b9ca729d1516621b69c85ac0445f0f1b6f1db01"
       }
@@ -42,25 +42,25 @@
         "TypeRig"
       ],
       "entrypoint": "Adhesiontext_Korean.py",
-      "source_ref": "51dd362587ec8dc45a5746976ae120df5050b0c2",
+      "source_ref": "8b4db4badf2afea843235194872cfdfc3570f1db",
       "files": [
         {
-          "source": "FL8 Scripts/Adhesiontext_Korean.py",
+          "source": "FL8/Scripts/Adhesiontext_Korean.py",
           "target": "Adhesiontext_Korean.py",
           "sha256": "3342500af69cb5951d7e58c37a7b658ba74b1d07e7c2544bf1a59f12885610cd"
         },
         {
-          "source": "FL8 Scripts/adhesiontext_korean/Korean Dictionary.txt",
+          "source": "FL8/Scripts/adhesiontext_korean/Korean Dictionary.txt",
           "target": "adhesiontext_korean/Korean Dictionary.txt",
           "sha256": "01d0e055b6aff49827e1c892131b35e458a7d4a1d3d559a9f1f2e4fc62f3c68b"
         },
         {
-          "source": "FL8 Scripts/adhesiontext_korean/__init__.py",
+          "source": "FL8/Scripts/adhesiontext_korean/__init__.py",
           "target": "adhesiontext_korean/__init__.py",
           "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
         },
         {
-          "source": "FL8 Scripts/adhesiontext_korean/app.py",
+          "source": "FL8/Scripts/adhesiontext_korean/app.py",
           "target": "adhesiontext_korean/app.py",
           "sha256": "2d78b4740b1923ef53a488b23fc58ace2161ee31a1387124fcbcc5dbe40b76e3"
         }
@@ -81,10 +81,10 @@
         "TypeRig"
       ],
       "entrypoint": "Check_Negative_Side-bearing.py",
-      "source_ref": "51dd362587ec8dc45a5746976ae120df5050b0c2",
+      "source_ref": "8b4db4badf2afea843235194872cfdfc3570f1db",
       "files": [
         {
-          "source": "FL8 Scripts/Check_Negative_Side-bearing.py",
+          "source": "FL8/Scripts/Check_Negative_Side-bearing.py",
           "target": "Check_Negative_Side-bearing.py",
           "sha256": "53499ba71c1d39835d5a63de9833c7d3a950f97bc583beae25cf1dc394cafef9"
         }
@@ -105,10 +105,10 @@
         "TypeRig"
       ],
       "entrypoint": "Check_Hangeul_Module.py",
-      "source_ref": "51dd362587ec8dc45a5746976ae120df5050b0c2",
+      "source_ref": "8b4db4badf2afea843235194872cfdfc3570f1db",
       "files": [
         {
-          "source": "FL8 Scripts/Check_Hangeul_Module.py",
+          "source": "FL8/Scripts/Check_Hangeul_Module.py",
           "target": "Check_Hangeul_Module.py",
           "sha256": "281041919e3c8082a4090ffc5e9f282df20d007f47a3a4bcd99a002676e0a3fa"
         }
@@ -129,10 +129,10 @@
         "TypeRig"
       ],
       "entrypoint": "Expand_Component_Sources.py",
-      "source_ref": "51dd362587ec8dc45a5746976ae120df5050b0c2",
+      "source_ref": "8b4db4badf2afea843235194872cfdfc3570f1db",
       "files": [
         {
-          "source": "FL8 Scripts/Expand_Component_Sources.py",
+          "source": "FL8/Scripts/Expand_Component_Sources.py",
           "target": "Expand_Component_Sources.py",
           "sha256": "f15d66f0f47e6261ce10c1e0e2db8c820ad7087cd11e6437461038cfd246f298"
         }
@@ -153,10 +153,10 @@
         "TypeRig"
       ],
       "entrypoint": "Flag_Glyphs.py",
-      "source_ref": "51dd362587ec8dc45a5746976ae120df5050b0c2",
+      "source_ref": "8b4db4badf2afea843235194872cfdfc3570f1db",
       "files": [
         {
-          "source": "FL8 Scripts/Flag_Glyphs.py",
+          "source": "FL8/Scripts/Flag_Glyphs.py",
           "target": "Flag_Glyphs.py",
           "sha256": "5d7da199cbaa7e37a1ffe1c8773f0e3d61afc40fd5eb377beada189f4dd1267c"
         }
@@ -177,10 +177,10 @@
         "TypeRig"
       ],
       "entrypoint": "Generate_Hangeul_Composition.py",
-      "source_ref": "fbc16eb8bb8d34e7e8183dcda49dc2e710ede870",
+      "source_ref": "8b4db4badf2afea843235194872cfdfc3570f1db",
       "files": [
         {
-          "source": "FL8 Scripts/Generate_Hangeul_Composition.py",
+          "source": "FL8/Scripts/Generate_Hangeul_Composition.py",
           "target": "Generate_Hangeul_Composition.py",
           "sha256": "e45cc658110272d413caba3619c9aa1b10411da23c4d4a307ac676c14a1f1361"
         }
@@ -201,10 +201,10 @@
         "TypeRig"
       ],
       "entrypoint": "Jitter_Glyphs.py",
-      "source_ref": "51dd362587ec8dc45a5746976ae120df5050b0c2",
+      "source_ref": "8b4db4badf2afea843235194872cfdfc3570f1db",
       "files": [
         {
-          "source": "FL8 Scripts/Jitter_Glyphs.py",
+          "source": "FL8/Scripts/Jitter_Glyphs.py",
           "target": "Jitter_Glyphs.py",
           "sha256": "e46a7bdac8d3ed3a9797192b1b05ef9489b874900bce99a0c2a035a17297a8dc"
         }
@@ -225,10 +225,10 @@
         "TypeRig"
       ],
       "entrypoint": "Projective_Transform.py",
-      "source_ref": "51dd362587ec8dc45a5746976ae120df5050b0c2",
+      "source_ref": "8b4db4badf2afea843235194872cfdfc3570f1db",
       "files": [
         {
-          "source": "FL8 Scripts/Projective_Transform.py",
+          "source": "FL8/Scripts/Projective_Transform.py",
           "target": "Projective_Transform.py",
           "sha256": "4dbf9d0412ece5b90b78bc93b789eba7fa37c537ca52284399b95b7de602ef2c"
         }
@@ -249,10 +249,10 @@
         "TypeRig"
       ],
       "entrypoint": "Reset_Component_layer.py",
-      "source_ref": "51dd362587ec8dc45a5746976ae120df5050b0c2",
+      "source_ref": "8b4db4badf2afea843235194872cfdfc3570f1db",
       "files": [
         {
-          "source": "FL8 Scripts/Reset_Component_layer.py",
+          "source": "FL8/Scripts/Reset_Component_layer.py",
           "target": "Reset_Component_layer.py",
           "sha256": "4dda897b44911f237e15cd938dd3028ceefb263dce75b562fa6e25d285cdbe71"
         }
@@ -273,10 +273,10 @@
         "TypeRig"
       ],
       "entrypoint": "Wiggle_Glyphs.py",
-      "source_ref": "51dd362587ec8dc45a5746976ae120df5050b0c2",
+      "source_ref": "8b4db4badf2afea843235194872cfdfc3570f1db",
       "files": [
         {
-          "source": "FL8 Scripts/Wiggle_Glyphs.py",
+          "source": "FL8/Scripts/Wiggle_Glyphs.py",
           "target": "Wiggle_Glyphs.py",
           "sha256": "589b4249b3c28099120bbe6767fe653253f728805abcf16b4b97a015accf1bbb"
         }
@@ -297,10 +297,10 @@
         "TypeRig"
       ],
       "entrypoint": "Build_Asterisk.py",
-      "source_ref": "51dd362587ec8dc45a5746976ae120df5050b0c2",
+      "source_ref": "8b4db4badf2afea843235194872cfdfc3570f1db",
       "files": [
         {
-          "source": "FL8 Scripts/Build_Asterisk.py",
+          "source": "FL8/Scripts/Build_Asterisk.py",
           "target": "Build_Asterisk.py",
           "sha256": "ec560f584bfa3ad08ac31992f4cbe3aef803b7acaa5bace78410e386f1f90198"
         }
@@ -321,10 +321,10 @@
         "TypeRig"
       ],
       "entrypoint": "Build_CJK_Global_Guide.py",
-      "source_ref": "51dd362587ec8dc45a5746976ae120df5050b0c2",
+      "source_ref": "8b4db4badf2afea843235194872cfdfc3570f1db",
       "files": [
         {
-          "source": "FL8 Scripts/Build_CJK_Global_Guide.py",
+          "source": "FL8/Scripts/Build_CJK_Global_Guide.py",
           "target": "Build_CJK_Global_Guide.py",
           "sha256": "bf2c5b1cd1aa3c66c44bd473c1ce8264f516905de6ee43c4f8aa1f2fb188e737"
         }
@@ -345,10 +345,10 @@
         "TypeRig"
       ],
       "entrypoint": "Build_Hangul_Reference_Masks.py",
-      "source_ref": "51dd362587ec8dc45a5746976ae120df5050b0c2",
+      "source_ref": "8b4db4badf2afea843235194872cfdfc3570f1db",
       "files": [
         {
-          "source": "FL8 Scripts/Build_Hangul_Reference_Masks.py",
+          "source": "FL8/Scripts/Build_Hangul_Reference_Masks.py",
           "target": "Build_Hangul_Reference_Masks.py",
           "sha256": "5700f174558c82b124c7a18131a39da602b1870e78fcbfd1aa161d5493717bc6"
         }
@@ -369,10 +369,10 @@
         "TypeRig"
       ],
       "entrypoint": "Build_palt_Feature.py",
-      "source_ref": "51dd362587ec8dc45a5746976ae120df5050b0c2",
+      "source_ref": "8b4db4badf2afea843235194872cfdfc3570f1db",
       "files": [
         {
-          "source": "FL8 Scripts/Build_palt_Feature.py",
+          "source": "FL8/Scripts/Build_palt_Feature.py",
           "target": "Build_palt_Feature.py",
           "sha256": "da9abfbb604fa9003b02f9a59b9554bde4be4c5e3b2526679dd79393ee811e08"
         }
@@ -393,10 +393,10 @@
         "TypeRig"
       ],
       "entrypoint": "Generate_Shuffled_String.py",
-      "source_ref": "51dd362587ec8dc45a5746976ae120df5050b0c2",
+      "source_ref": "8b4db4badf2afea843235194872cfdfc3570f1db",
       "files": [
         {
-          "source": "FL8 Scripts/Generate_Shuffled_String.py",
+          "source": "FL8/Scripts/Generate_Shuffled_String.py",
           "target": "Generate_Shuffled_String.py",
           "sha256": "a4cddfb33bc2651be37b124363dfe1512796ea6bd4b611b532388694402d0fd9"
         }
@@ -417,10 +417,10 @@
         "TypeRig"
       ],
       "entrypoint": "Interpolate_Side_Bearings.py",
-      "source_ref": "51dd362587ec8dc45a5746976ae120df5050b0c2",
+      "source_ref": "8b4db4badf2afea843235194872cfdfc3570f1db",
       "files": [
         {
-          "source": "FL8 Scripts/Interpolate_Side_Bearings.py",
+          "source": "FL8/Scripts/Interpolate_Side_Bearings.py",
           "target": "Interpolate_Side_Bearings.py",
           "sha256": "6474583ca9640f28ab30d24fe28749317247ad86a69f54dae7201ff2975afc68"
         }
@@ -441,10 +441,10 @@
         "TypeRig"
       ],
       "entrypoint": "Smart_Component_Widget.py",
-      "source_ref": "51dd362587ec8dc45a5746976ae120df5050b0c2",
+      "source_ref": "8b4db4badf2afea843235194872cfdfc3570f1db",
       "files": [
         {
-          "source": "FL8 Scripts/Smart_Component_Widget.py",
+          "source": "FL8/Scripts/Smart_Component_Widget.py",
           "target": "Smart_Component_Widget.py",
           "sha256": "b592786f345fe7887524a9925b744e03e1138f4a416da1251b45491a4806004a"
         }
@@ -463,10 +463,10 @@
       ],
       "requirements": [],
       "entrypoint": "Sort_Text_by_Form.py",
-      "source_ref": "51dd362587ec8dc45a5746976ae120df5050b0c2",
+      "source_ref": "8b4db4badf2afea843235194872cfdfc3570f1db",
       "files": [
         {
-          "source": "FL8 Scripts/Sort_Text_by_Form.py",
+          "source": "FL8/Scripts/Sort_Text_by_Form.py",
           "target": "Sort_Text_by_Form.py",
           "sha256": "3248af5132d7382ef0997c4446e41230db5fd44b0d05bc738fef853c531cd138"
         }
@@ -487,10 +487,10 @@
         "TypeRig"
       ],
       "entrypoint": "Toolbox_Utilities.py",
-      "source_ref": "51dd362587ec8dc45a5746976ae120df5050b0c2",
+      "source_ref": "8b4db4badf2afea843235194872cfdfc3570f1db",
       "files": [
         {
-          "source": "FL8 Scripts/Toolbox_Utilities.py",
+          "source": "FL8/Scripts/Toolbox_Utilities.py",
           "target": "Toolbox_Utilities.py",
           "sha256": "48769427abaadd8c36cf16a7b45e345b4123b830447f79c5ea93e47fb0145e2c"
         }
