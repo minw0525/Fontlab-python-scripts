@@ -4,7 +4,8 @@ from hashlib import sha256
 OLD_TITLE = 'Font History'
 OLD_MODULE = 'fl9_history'
 
-# Only retire files identical to the old distribution.
+OLD_LAUNCHER = '85e76f986f1e6a099330045b61322b76cf349d08bda5c1edbed3a99c0b750a0f'
+# Only retire modules identical to the old distribution.
 OLD_DIGESTS = {
     '': '6afc3bdc4b4a734536eb3ab70bf05d85837c9c0e249c458da08b8fc6ea4bc121',
     '_backup': 'bf9688b2134206a01d5e33fd72545594e5777b485b0054aeb7559822ef5f397d',
@@ -36,10 +37,21 @@ def migrate_startup(source):
 
 
 def retired_files(launcher, payload, packages):
+    if not any(line.strip() == b'import fl9_versions' for line in payload.splitlines()):
+        raise ValueError('Versions package is incomplete. Download the entire Versions folder again.')
+
+    def normalized(data):
+        lines = data.removeprefix(b'\xef\xbb\xbf').rstrip().splitlines()
+        return b'\n'.join(line.rstrip() for line in lines) + b'\n'
+
+    current = normalized(payload)
+
     def known(data):
-        return (data.replace(b'#FLM: ' + OLD_TITLE.encode(), b'#FLM: Versions', 1)
-                .replace(b'show_history', b'show_versions')
-                .replace(OLD_MODULE.encode(), b'fl9_versions')) == payload
+        data = normalized(data).replace(b'#FLM: ' + OLD_TITLE.encode(), b'#FLM: Versions', 1)
+        if sha256(data).hexdigest() == OLD_LAUNCHER:
+            return True
+        return (data.replace(b'show_history', b'show_versions')
+                .replace(OLD_MODULE.encode(), b'fl9_versions')) == current
 
     if launcher.exists() and not known(launcher.read_bytes()):
         raise ValueError(f'Another script already uses {launcher}')
