@@ -7,8 +7,8 @@ import fontgate as fgt
 from PythonQt import QtGui
 
 qapp = QtGui.QApplication.instance()
-app_version = '1.1.2'
-app_name = 'Minwoo | Build Asterisk'
+app_version = '1.1.3'
+app_name = 'Minwoo | Sort Text By Form'
 
 items = fl6.flItems
 app = fl6.flWorkspace.instance() # active workspace
