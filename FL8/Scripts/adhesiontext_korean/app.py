@@ -14,8 +14,8 @@ from typerig.proxy.fl.gui.widgets import getProcessGlyphs
 from PythonQt import QtCore
 
 
-app_name = 'Minwoo | adhesiontext Hangeul for Fontlab'
-app_version = '1.0.2'
+app_name = 'Minwoo | Adhesiontext Korean'
+app_version = '1.0.3'
 qapp = QtGui.QApplication.instance()
 flP = None
 EXTENSION_KEY = "com.Minwoo.adhesiontextForFontlab"

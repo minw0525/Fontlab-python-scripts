@@ -1,4 +1,4 @@
-#FLM: MW: Adhesiontext Hangeul for Fontlab
+#FLM: MW: Adhesiontext Korean
 import os
 import sys
 
