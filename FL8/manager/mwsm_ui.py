@@ -3,7 +3,7 @@ import queue
 import threading
 from PythonQt import QtCore, QtGui
 
-from mwsm_core import Cancelled, Downloader, ManagerError, Store, REPOSITORY, RUNTIME_VERSION, is_newer_version
+from mwsm_core import Cancelled, Downloader, ManagerError, Store, REPOSITORY, RUNTIME_VERSION, is_newer_version, update_available
 from mwsm_host import compatibility, refresh_scripts, prepare_https
 
 _windows = []
@@ -13,6 +13,7 @@ QDialog, QScrollArea, QWidget#list { background: #fafafa; color: #171717; }
 QLabel { color: #171717; background: transparent; font-size: 13px; }
 QLabel#title { font-size: 24px; font-weight: 600; }
 QLabel#muted { color: #727272; font-size: 12px; }
+QLabel#updateDot { background: #dc3737; border-radius: 3px; }
 QLabel#rowStatus { color: #626262; font-size: 12px; }
 QWidget#row { border-bottom: 1px solid #e9e9e9; background: transparent; }
 QPushButton { color: #444; background: transparent; border: 1px solid transparent;
@@ -52,6 +53,13 @@ def label(text, name=None):
     return widget
 
 
+def update_dot():
+    dot = label('', 'updateDot')
+    dot.setFixedSize(6, 6)
+    dot.setToolTip('업데이트 가능')
+    return dot
+
+
 def button(text, callback, name=None):
     widget = QtGui.QPushButton(text)
     widget.setAutoDefault(False)
@@ -88,6 +96,10 @@ class ManagerWindow:
         header = QtGui.QHBoxLayout()
         header.addWidget(label('MW Manager', 'title'))
         header.addStretch()
+        self.upgrade_dot = update_dot()
+        self.upgrade_dot.hide()
+        header.setSpacing(6)
+        header.addWidget(self.upgrade_dot)
         self.upgrade = button('', self.install_manager)
         self.upgrade.hide()
         header.addWidget(self.upgrade)
@@ -95,13 +107,19 @@ class ManagerWindow:
         header.addWidget(self.options)
         layout.addLayout(header)
         tabs = QtGui.QHBoxLayout()
+        tabs.setSpacing(0)
         self.tabs = {}
+        self.tab_dots = {}
         for key, title in (('scripts', 'Scripts'), ('extensions', 'Extensions')):
             control = button(title, lambda k=key: self.set_section(k), 'section')
             control.setCheckable(True)
             control.setChecked(key == self.section)
             self.tabs[key] = control
             tabs.addWidget(control)
+            self.tab_dots[key] = update_dot()
+            self.tab_dots[key].hide()
+            tabs.addWidget(self.tab_dots[key])
+            tabs.addSpacing(10)
         tabs.addStretch()
         layout.addLayout(tabs)
         toolbar = QtGui.QHBoxLayout()
@@ -159,17 +177,13 @@ class ManagerWindow:
 
     def set_filter(self, key):
         self.filter = key
-        self.select_all.setVisible(key == 'updates')
         self.checked.clear()
         for name, control in self.filters.items():
             control.setChecked(name == key)
         self.render()
 
     def select_updates(self):
-        state = self.store.read_state()
-        self.checked = {p['id'] for p in self.rows if p['id'] in state['packages']
-                        and is_newer_version(p['version'], state['packages'][p['id']]['active_version'])
-                        and not state['packages'][p['id']]['pinned'] and not compatibility(p)}
+        self.checked = {p['id'] for p in self.rows} if self.filter == 'updates' else set()
         self.render()
 
     def start(self, job, done=None):
@@ -292,10 +306,25 @@ class ManagerWindow:
         installed = (state['manager'] or {}).get('active_version', RUNTIME_VERSION)
         latest = self.manifest['manager']['version'] if self.manifest else installed
         available = is_newer_version(latest, installed) and is_newer_version(latest, RUNTIME_VERSION)
-        self.upgrade.setVisible(bool(available and not self.offline and not self.bootstrap))
-        self.upgrade.setText('MW Manager ' + latest + ' 업데이트')
+        show_upgrade = bool(available and not self.offline and not self.bootstrap)
+        self.upgrade.setVisible(show_upgrade)
+        self.upgrade_dot.setVisible(show_upgrade)
+        self.upgrade.setText(latest + ' 업데이트')
+        self.upgrade.setAccessibleName('MW Manager ' + latest + ' 업데이트')
+
+        catalog = self.manifest or {}
+        updates = {}
+        for section, dot in self.tab_dots.items():
+            ids = {p['id'] for p in catalog.get(section, [])
+                   if update_available(p, state['packages'].get(p['id'])) and not compatibility(p)}
+            updates[section] = ids
+            dot.setVisible(bool(ids))
+            self.tabs[section].setToolTip('업데이트 가능 %d개' % len(ids) if ids else '')
+        pending = updates[self.section]
+        self.filters['updates'].setText('업데이트 %d' % len(pending) if pending else '업데이트')
+        self.select_all.setVisible(self.filter == 'updates' and bool(pending))
         self.manual_shelf = False
-        items = {p['id']: p for p in (self.manifest or {}).get(self.section, [])}
+        items = {p['id']: p for p in catalog.get(self.section, [])}
         for key, record in state['packages'].items():
             active = record['versions'][record['active_version']]
             if (active.get('kind') == 'extension') == (self.section == 'extensions'):
@@ -310,7 +339,7 @@ class ManagerWindow:
         for p in items.values():
             key = p['id']
             record = state['packages'].get(key)
-            update = bool(record and is_newer_version(p['version'], record['active_version']))
+            update = key in pending
             manual = False
             reason = compatibility(p)
             if p.get('kind') == 'extension' and not record:
@@ -365,7 +394,14 @@ class ManagerWindow:
             line.addLayout(text, 1)
             state_label = label(status, 'rowStatus')
             state_label.setToolTip(self.errors.get(key) or reason or status)
-            line.addWidget(state_label)
+            if update:
+                indicator = QtGui.QHBoxLayout()
+                indicator.setSpacing(6)
+                indicator.addWidget(update_dot())
+                indicator.addWidget(state_label)
+                line.addLayout(indicator)
+            else:
+                line.addWidget(state_label)
             more = button('›', lambda k=key: self.details(k))
             more.setAccessibleName(p['name'] + ' 상세 정보')
             line.addWidget(more)

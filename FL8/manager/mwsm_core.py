@@ -39,7 +39,7 @@ import uuid
 REPOSITORY = 'minw0525/Fontlab-python-scripts'
 RAW = 'https://raw.githubusercontent.com/' + REPOSITORY + '/'
 CATALOG_URL = RAW + 'main/FL8/manifest.json'
-RUNTIME_VERSION = '0.3.0'
+RUNTIME_VERSION = '0.3.1'
 HTTPS_FALLBACK = None
 MAX_FILE = 32 * 1024 * 1024
 MAX_PACKAGE = 100 * 1024 * 1024
@@ -90,6 +90,11 @@ def version_number(version):
 def is_newer_version(candidate, installed):
     new, old = version_number(candidate), version_number(installed)
     return new is not None and old is not None and new > old
+
+
+def update_available(package, record):
+    return bool(record and not record['pinned'] and
+                is_newer_version(package['version'], record['active_version']))
 
 
 def token(value):
@@ -771,9 +776,8 @@ class Store:
 
     def updates(self, catalog, automatic=False):
         state = self.read_state()
-        return [p for p in catalog['scripts'] + catalog.get('extensions', []) if p['id'] in state['packages']
-                and is_newer_version(p['version'], state['packages'][p['id']]['active_version'])
-                and not state['packages'][p['id']]['pinned']
+        return [p for p in catalog['scripts'] + catalog.get('extensions', [])
+                if update_available(p, state['packages'].get(p['id']))
                 and (not automatic or state['packages'][p['id']]['auto_update'])]
 
     def rollback(self, package_id):
