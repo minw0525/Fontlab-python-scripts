@@ -3,7 +3,7 @@
   "repository": "minw0525/Fontlab-python-scripts",
   "manager": {
     "version": "0.3.1",
-    "source_ref": "e32eb1f6d5b5912f38bdf9ad4682e8962777090e",
+    "source_ref": "1fd35c921b5fbacd27c58bbc637cffc173af34f8",
     "files": [
       {
         "source": "FL8/manager/main.py",
@@ -13,7 +13,7 @@
       {
         "source": "FL8/manager/mwsm_core.py",
         "target": "mwsm_core.py",
-        "sha256": "642dc972ba83eb09bbe74b8732de743b847f5bf126c16f26e546a8ebc855c75c"
+        "sha256": "c8b3a54a1a1f1398e2135047987725d3dc2df41b1661f1b0da3c78a78051f466"
       },
       {
         "source": "FL8/manager/mwsm_host.py",
@@ -23,7 +23,7 @@
       {
         "source": "FL8/manager/mwsm_ui.py",
         "target": "mwsm_ui.py",
-        "sha256": "aee56cb5497205c8d2696389b3aabf9df2a9dde7c57f52bda394794d10651d1d"
+        "sha256": "4860edab75365b14fb3b105f436b2d0067f8335f55574d899df571af01fe5866"
       }
     ]
   },
