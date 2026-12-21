@@ -9,9 +9,9 @@ from xml.etree import ElementTree
 import fontlab as fl
 import fontpr
 from PythonQt import QtCore, QtGui
-from fl9_history_store import History, snapshot
-from fl9_history_backup import prepare, restore
-from fl9_history_overview import Overview
+from fl9_versions_store import Versions, snapshot
+from fl9_versions_backup import prepare, restore
+from fl9_versions_overview import Overview
 
 PANEL_ID = 0x464849
 TITLE = 'Versions'
@@ -105,7 +105,7 @@ def capture(target):
     if font.id != font_id:
         raise ValueError('활성 폰트가 변경됐습니다.')
     # An explicit fresh path keeps the VFC and its dirty state untouched.
-    with tempfile.TemporaryDirectory(prefix='fl9-history-') as folder:
+    with tempfile.TemporaryDirectory(prefix='fl9-versions-') as folder:
         copy = Path(folder) / 'snapshot.vfj'
         result = fontpr.save_font(font_id=font_id, path=str(copy))
         if result['status'] != 'ok':
@@ -115,7 +115,7 @@ def capture(target):
 
 
 def record(target, message):
-    return History(target[1]).commit(message, capture(target))
+    return Versions(target[1]).commit(message, capture(target))
 
 
 class Panel:
@@ -124,7 +124,7 @@ class Panel:
         self.target = self.path = self.token = None
         self.rows = []
         self.window = w = previous.window if previous else fl.CreatePanel(PANEL_ID, TITLE)
-        w.setObjectName('FontHistory')
+        w.setObjectName('Versions')
         w.setWindowTitle(TITLE)
         w.setMinimumSize(185, 240)
         if previous:
@@ -229,7 +229,7 @@ class Panel:
         tabs = stack.parentWidget() if stack else None
         if tabs and hasattr(tabs, 'tabText'):
             index = tabs.indexOf(self.window)
-            if index >= 0 and tabs.tabText(index) == 'Font History':
+            if index >= 0 and tabs.tabText(index) != TITLE:
                 tabs.setTabText(index, TITLE)
 
     def sync_menu(self):
@@ -330,7 +330,7 @@ class Panel:
         self.source.setText(Path(filename).name)
         self.source.setToolTip(filename)
         self.title.setText((name + '   ·   ' + master) if name else '글립을 선택하세요')
-        self.rows = History(filename).history(name) if name else []
+        self.rows = Versions(filename).glyph_versions(name) if name else []
         for revision, stamp, title in self.rows:
             date = datetime.fromtimestamp(int(stamp)).strftime('%Y.%m.%d  %H:%M')
             self.versions.addItem(f'{title}\n{date}    {revision[:7]}')
@@ -384,7 +384,7 @@ class Panel:
         try:
             _, filename, name, master = self.target
             rev = self.rows[row][0]
-            data = History(filename).glyph(rev, name)
+            data = Versions(filename).glyph(rev, name)
             layer = data['outlines'].get(master)
             if not layer:
                 self.note.setText('이 버전에 같은 이름의 마스터 윤곽이 없습니다.')

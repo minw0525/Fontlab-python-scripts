@@ -19,7 +19,7 @@
 
 **업데이트**할 때는 새 폴더의 설치기를 다시 실행한 후 FontLab을 재시작합니다.
 
-**자동 실행을 해제**하려면 FontLab을 종료하고 `initScript.py`를 백업한 뒤 해당 기능의 `# BEGIN 기능명`부터 짝이 맞는 `# END 기능명`까지 지웁니다. Versions의 등록 이름은 `Font History`입니다. 다른 시작 코드는 그대로 둡니다.
+**자동 실행을 해제**하려면 FontLab을 종료하고 `initScript.py`를 백업한 뒤 해당 기능의 `# BEGIN 기능명`부터 짝이 맞는 `# END 기능명`까지 지웁니다. Versions는 `# BEGIN Versions`부터 `# END Versions`까지입니다. 다른 시작 코드는 그대로 둡니다.
 
 ## 일반 스크립트
 

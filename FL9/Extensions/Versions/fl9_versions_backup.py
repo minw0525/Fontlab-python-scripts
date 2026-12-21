@@ -1,4 +1,4 @@
-"""Prepare one detached, non-master layer from a Font History record."""
+"""Prepare one detached, non-master layer from a Versions record."""
 from copy import deepcopy
 import json
 

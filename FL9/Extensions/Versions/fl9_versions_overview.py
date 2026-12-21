@@ -6,8 +6,8 @@ from pathlib import Path
 
 from PythonQt import QtCore, QtGui as Q
 
-from fl9_history_diff import changes, details, differences
-from fl9_history_store import History
+from fl9_versions_diff import changes, details, differences
+from fl9_versions_store import Versions
 
 Qt = QtCore.Qt
 BEFORE, AFTER = '#cc6256', '#128375'
@@ -22,7 +22,7 @@ def label(text='', heading=False):
 
 
 def preview(old, new):
-    from fl9_history import painter_path
+    from fl9_versions import painter_path
     width, height = 440, 310
     image = Q.QPixmap(width * 2, height * 2)
     image.setDevicePixelRatio(2)
@@ -90,15 +90,15 @@ class Overview:
         columns = Q.QHBoxLayout()
         columns.setSpacing(12)
         box.addLayout(columns, 1)
-        history, files, view = Q.QVBoxLayout(), Q.QVBoxLayout(), Q.QVBoxLayout()
-        for layout, ratio in ((history, 25), (files, 25), (view, 50)):
+        timeline_layout, files, view = Q.QVBoxLayout(), Q.QVBoxLayout(), Q.QVBoxLayout()
+        for layout, ratio in ((timeline_layout, 25), (files, 25), (view, 50)):
             columns.addLayout(layout, ratio)
         self.timeline = Q.QListWidget()
         self.list = Q.QListWidget()
         for widget in (self.timeline, self.list):
             widget.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        history.addWidget(label('버전', True))
-        history.addWidget(self.timeline)
+        timeline_layout.addWidget(label('버전', True))
+        timeline_layout.addWidget(self.timeline)
         self.count = label('변경', True)
         files.addWidget(self.count)
         self.search = Q.QLineEdit()
@@ -142,7 +142,7 @@ class Overview:
         self.reload()
 
     def reload(self, *_):
-        from fl9_history import current
+        from fl9_versions import current
         self.timeline.clear()
         self.clear()
         self.search.clear()
@@ -152,7 +152,7 @@ class Overview:
                 raise ValueError('먼저 VFC 문서를 열어 주세요.')
             path = self.target[1]
             self.window.setWindowTitle('Versions   ·   ' + Path(path).name)
-            self.store = History(path)
+            self.store = Versions(path)
             self.commits = self.store.timeline()
             self.timeline.addItem('현재 작업')
             for rev, stamp, title in self.commits:
@@ -170,7 +170,7 @@ class Overview:
         self.select(-1)
 
     def compare(self, index):
-        from fl9_history import capture, current
+        from fl9_versions import capture, current
         if index < 0:
             return
         self.clear()

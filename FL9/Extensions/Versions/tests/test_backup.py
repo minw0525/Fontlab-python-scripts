@@ -4,7 +4,7 @@ import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from fl9_history_backup import backup_name, prepare
+from fl9_versions_backup import backup_name, prepare
 
 
 class BackupTest(unittest.TestCase):

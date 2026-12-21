@@ -1,13 +1,13 @@
 #FLM: Versions
 """Open in FontLab 9.1. Does not install a startup hook."""
-def show_history():
+def show_versions():
     import sys
     from pathlib import Path
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     try:
-        import fl9_history
-        fl9_history.show()
+        import fl9_versions
+        fl9_versions.show()
     finally:
         sys.path.pop(0)
 
-show_history()
+show_versions()

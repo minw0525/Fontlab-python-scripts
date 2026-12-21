@@ -6,7 +6,7 @@
 
 ![Versions 메뉴 아이콘](examples/versions.png) **Window → Panels → Custom Panels → Versions**를 열고 제목 탭을 원하는 패널 옆으로 끌어 도킹한다. **Script → Versions**도 같은 패널을 연다.
 
-다른 환경에 설치하거나 코드를 갱신할 때는 [Install Versions.vfpy](Install%20Versions.vfpy)를 FontLab 9.1로 한 번 연다. [Versions.vfpy](Versions.vfpy)를 Scripts에 설치하고 같은 폴더의 `fl9_history*.py` 다섯 파일을 FontLab의 Python site-packages에 복사한다. 기존 `initScript.py`의 등록 블록은 재사용한다. 메뉴가 갱신되지 않으면 Script → Refresh Scripts를 실행한다.
+다른 환경에 설치하거나 코드를 갱신할 때는 `versions_upgrade.py`를 포함한 폴더 전체를 유지하고 [Install Versions.vfpy](Install%20Versions.vfpy)를 FontLab 9.1로 한 번 연다. [Versions.vfpy](Versions.vfpy)를 Scripts에 설치하고 같은 폴더의 `fl9_versions*.py` 다섯 파일을 FontLab의 Python site-packages에 복사한다. 기존 `initScript.py`의 등록 블록은 재사용한다. 메뉴가 갱신되지 않으면 Script → Refresh Scripts를 실행한다.
 
 ## 전체 개괄
 
@@ -27,7 +27,7 @@
 4. 글립의 획을 이동하고 입력을 확정한다. ⌘S를 누르지 않아도 된다. 목록에서 ‘첫 시안’을 고르면 이전 윤곽이 현재 마스터 위에 겹친다. 베이스라인 근처의 짧은 꺾쇠 두 개가 커밋 당시의 원점과 자폭 끝을 표시한다. **이전 윤곽 겹치기**로 윤곽과 좌우 기준선을 함께 끄고 켤 수 있다.
 5. ‘가로획 조정’처럼 새 설명을 적고 다시 커밋한다. 글립을 전환하면 해당 글립의 이력이 새로 표시된다. 같은 내용을 연달아 커밋하면 새 버전을 만들지 않는다.
 
-![임시 폰트의 이력 목록](examples/history.png)
+![임시 폰트의 이력 목록](examples/version-list.png)
 
 ![이전 자폭 800의 오른쪽 기준선이 현재 자폭 600 바깥에 표시된 편집 창](examples/overlay.png)
 
@@ -44,9 +44,10 @@
 
 ## 데이터 위치와 기준
 
-- 예를 들어 `Family.vfc`의 Git 저장소는 같은 폴더의 `.font-history/Family.vfc.git/`이다. 별도 작업 트리가 없는 독립 저장소이며 기존 프로젝트 Git의 인덱스를 건드리지 않는다. 첫 커밋이 생성 시점이다.
+- 예를 들어 `Family.vfc`의 Git 저장소는 같은 폴더의 `.versions/Family.vfc.git/`이다. 별도 작업 트리가 없는 독립 저장소이며 기존 프로젝트 Git의 인덱스를 건드리지 않는다. 첫 커밋이 생성 시점이다.
+- 예전 `.font-history/`의 기록은 그대로 읽는다. 내용이 달라 새 커밋을 만들 때 해당 VFC의 저장소만 `.versions/`로 옮긴다. 두 위치에 같은 이름의 저장소가 있으면 중단한다. 과거 커밋의 ID와 작성자는 유지한다.
 - 이름과 위치로 연결한다. VFC 이름을 바꿀 때는 이력 폴더 이름도 맞춰야 한다. 같은 위치에서 같은 파일명을 다른 폰트에 재사용하면 이전 이력이 연결된다.
-- 동기화에서 `.font-history/`를 제외하면 이력은 로컬에만 남는다. 원본 VFC를 따로 저장하지 않고 닫으면 다시 연 VFC와 가장 최근 커밋이 다를 수 있다. 자동으로 덮어쓰지 않는다.
+- 동기화에서 `.versions/`와 기존 `.font-history/`를 모두 제외하면 이력은 로컬에만 남는다. 원본 VFC를 따로 저장하지 않고 닫으면 다시 연 VFC와 가장 최근 커밋이 다를 수 있다. 자동으로 덮어쓰지 않는다.
 - 커밋 버튼은 현재 문서 전체를 임시 VFJ로 추출한다. 임시 파일은 읽은 후 정리한다. 작업 창 배치와 글립의 lastModified는 제외하고 글립 순서와 폰트 공통 데이터, 글립별 네이티브 데이터와 마스터 윤곽을 Git 객체로 보관한다. 대소문자 충돌을 피하려고 경로에 UTF-8 이름의 16진수 표현을 쓴다.
 - 이력은 글립 이름을 기준으로 모든 마스터의 변경을 모은다. 참조 변경으로 기록된 모양이 바뀐 조합 글립도 표시된다. 비교선은 현재 활성 글립 한 곳에 같은 이름의 마스터를 원래 좌표로 겹친다. 글립이나 마스터 이름이 바뀐 경우 자동으로 연결하지 않는다.
 

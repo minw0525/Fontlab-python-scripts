@@ -1,4 +1,4 @@
-"""Private, bare Git history. No checkout or index in the font's working folder."""
+"""Versions uses a bare Git repository without a checkout in the font folder."""
 import hashlib
 import json
 import os
@@ -18,7 +18,7 @@ def glyph_path(name):
 
 
 def snapshot(document, render):
-    """Split VFJ once. Session timestamps stay out of design history."""
+    """Split VFJ once. Exclude session timestamps from snapshots."""
     font = document['font']
     order = []
     seen = set()
@@ -37,17 +37,28 @@ def snapshot(document, render):
     yield 'font.json', encode(body)
 
 
-class History:
+class Versions:
+    LEGACY_ROOT = '.font-history'
+    LEGACY_MARKER = 'fl9-history-v1'
+
     def __init__(self, source):
         source = Path(source)
         if not source.is_absolute() or not source.is_file() or source.suffix.lower() != '.vfc':
             raise ValueError('먼저 VFC 파일을 열거나 저장하세요.')
-        self.root = source.parent / '.font-history'
-        self.repo = self.root / (source.name + '.git')
-        self.marker = self.repo / 'fl9-history-v1'
-        if self.root.is_symlink() or self.repo.is_symlink():
+        self.destination = source.parent / '.versions' / (source.name + '.git')
+        self.legacy = source.parent / self.LEGACY_ROOT / self.destination.name
+        self.locate()
+
+    def locate(self):
+        if any(p.is_symlink() or p.parent.is_symlink() for p in (self.destination, self.legacy)):
             raise ValueError('이력 폴더가 심볼릭 링크입니다.')
-        if self.repo.exists() and not self.marker.is_file():
+        if self.legacy.exists() and self.destination.exists():
+            raise ValueError(f'두 경로에 모두 버전 기록이 있습니다. {self.legacy} 및 {self.destination}')
+        self.repo = self.legacy if self.legacy.exists() else self.destination
+        self.root = self.repo.parent
+        self.marker = self.repo / 'fl9-versions-v1'
+        markers = (self.marker, self.repo / self.LEGACY_MARKER)
+        if self.repo.exists() and not any(m.is_file() and not m.is_symlink() for m in markers):
             raise ValueError('다른 저장소와 경로가 겹칩니다.')
 
     def git(self, *args, stdin=None):
@@ -61,17 +72,21 @@ class History:
             raise RuntimeError(result.stderr.decode('utf-8', 'replace').strip() or 'Git 오류')
         return result.stdout
 
+    def head(self):
+        if not self.repo.exists():
+            return b''
+        return self.git('for-each-ref', '--format=%(objectname)', 'refs/heads/main').strip()
+
     def commit(self, message, files):
         message = ' '.join(message.splitlines()).strip()
         if not message or '\0' in message:
             raise ValueError('버전 설명을 입력하세요.')
+        self.locate()
         # Spool the import outside Dropbox. No working tree or per-glyph disk files.
-        previous = b''
-        if self.repo.exists():
-            previous = self.git('for-each-ref', '--format=%(objectname)', 'refs/heads/main').strip()
+        previous = self.head()
         digest = hashlib.sha256()
         with tempfile.TemporaryFile() as stream:
-            stream.write((f'commit refs/heads/main\ncommitter Font History <local@localhost> '
+            stream.write((f'commit refs/heads/main\ncommitter Versions <local@localhost> '
                           f'{int(time.time())} +0000\n').encode())
             title = message.encode('utf-8') + b'\n\n'
             stream.write(f'data {len(title)+64}\n'.encode() + title)
@@ -94,14 +109,33 @@ class History:
             stream.seek(offset)
             stream.write(checksum)
             stream.seek(0)
-            if not self.repo.exists():
+            # Reading or comparing an unchanged snapshot must never move a repository.
+            self.locate()
+            if self.head() != previous:
+                raise ValueError('기록이 변경됐습니다. 다시 시도하세요.')
+            moving = self.repo == self.legacy
+            if moving:
+                self.destination.parent.mkdir(exist_ok=True)
+                self.legacy.rename(self.destination)
+                self.locate()
+            elif not self.repo.exists():
                 self.root.mkdir(exist_ok=True)
                 self.git('init', '--bare', '--initial-branch=main', '--template=')
                 self.marker.touch()
-            self.git('fast-import', '--quiet', '--done', stdin=stream)
+            try:
+                self.git('fast-import', '--quiet', '--done', stdin=stream)
+            except Exception:
+                if moving and not self.legacy.exists():
+                    self.destination.rename(self.legacy)
+                    self.locate()
+                raise
+            if moving:
+                old_marker = self.repo / self.LEGACY_MARKER
+                if not self.marker.exists() and old_marker.is_file():
+                    old_marker.rename(self.marker)
         return self.git('rev-parse', 'main').decode().strip()
 
-    def history(self, name):
+    def glyph_versions(self, name):
         if not self.repo.exists() or not self.git('for-each-ref', 'refs/heads/main'):
             return []
         raw = self.git('log', '--diff-filter=AM', '--format=%H%x09%at%x09%s',
