@@ -24,7 +24,7 @@
 
 자주 쓰는 스크립트를 버튼으로 등록해 실행하는 패널입니다.
 
-<img src="../Documentation/images/FL8/script-shelf.png" alt="FontLab 8의 History 패널 아래에 스크립트 버튼 세 개를 등록한 Script Shelf" width="260">
+<img src="../Documentation/images/FL8/script-shelf.png" alt="FontLab 8의 Classes 패널 아래에 스크립트 버튼 세 개를 등록한 Script Shelf" width="400">
 
 1. MW Manager의 **Extensions** 탭에서 **Script Shelf**를 선택하고 **선택한 1개 설치**를 누릅니다.
 2. FontLab 8을 재시작합니다.
