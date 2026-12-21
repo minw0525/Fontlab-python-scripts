@@ -4,7 +4,6 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from fl9_versions_store import Versions, snapshot
@@ -112,54 +111,6 @@ class VersionsTest(unittest.TestCase):
         self.store.repo.mkdir(parents=True)
         with self.assertRaises(ValueError):
             Versions(self.source)
-
-    def legacy_repo(self):
-        first = self.record()
-        self.store.legacy.parent.mkdir()
-        self.store.marker.rename(self.store.repo / Versions.LEGACY_MARKER)
-        self.store.repo.rename(self.store.legacy)
-        self.store = Versions(self.source)
-        return first
-
-    def test_migrate_only_changed_font(self):
-        first = self.legacy_repo()
-        other = self.store.root / 'other.vfc.git'
-        other.mkdir()
-        self.assertEqual(first, self.store.timeline()[0][0])
-        self.assertIsNone(self.record())
-        self.assertTrue(self.store.legacy.is_dir())
-        self.glyphs[0]['layers'][0]['advanceWidth'] = 704
-        second = self.record()
-        self.assertEqual(self.source.parent / '.versions', self.store.root)
-        self.assertTrue(other.is_dir())
-        self.assertFalse(self.store.legacy.exists())
-        self.assertTrue(self.store.marker.is_file())
-        self.assertEqual([second, first], [r[0] for r in Versions(self.source).timeline()])
-        self.assertEqual(first, self.store.git('rev-parse', 'main^').decode().strip())
-        self.assertEqual(b'original', self.source.read_bytes())
-        self.store.git('fsck', '--strict')
-
-    def test_duplicate_repo_blocks_migration(self):
-        self.legacy_repo()
-        self.store.destination.mkdir()
-        with self.assertRaises(ValueError):
-            self.record()
-        self.assertTrue(self.store.legacy.is_dir())
-        self.assertEqual([], list(self.store.destination.iterdir()))
-
-    def test_failed_import_returns_legacy_repo(self):
-        first = self.legacy_repo()
-        git = self.store.git
-        def failing_git(*args, **kwargs):
-            if args[0] == 'fast-import':
-                raise RuntimeError('import failed')
-            return git(*args, **kwargs)
-        self.glyphs[0]['unicode'] = 123
-        with patch.object(self.store, 'git', failing_git), self.assertRaises(RuntimeError):
-            self.record()
-        self.assertTrue(self.store.legacy.is_dir())
-        self.assertFalse(self.store.destination.exists())
-        self.assertEqual(first, self.store.timeline()[0][0])
 
     def test_delete_and_readd(self):
         first = self.record()

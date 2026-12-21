@@ -220,17 +220,7 @@ class Panel:
         menu.aboutToShow.connect(self.sync_menu)
         self.sync_menu()
         self.refresh()
-        self.rename_tab()
         self.timer.start(350)
-
-    def rename_tab(self):
-        # A saved workspace keeps its old tab caption even after setWindowTitle.
-        stack = self.window.parentWidget()
-        tabs = stack.parentWidget() if stack else None
-        if tabs and hasattr(tabs, 'tabText'):
-            index = tabs.indexOf(self.window)
-            if index >= 0 and tabs.tabText(index) != TITLE:
-                tabs.setTabText(index, TITLE)
 
     def sync_menu(self):
         for action in self.menu.actions():
@@ -241,7 +231,6 @@ class Panel:
 
     def restore_layout(self):
         # Script Shelf uses the same startup-only fallback for late registrations.
-        self.rename_tab()
         if self.window.parentWidget() is not None or not hasattr(self.main, 'doWorkspaceActivated'):
             return
         state = QtCore.QSettings().value('window.state', '')
@@ -253,11 +242,9 @@ class Panel:
             return
         if layout.tag == 'WindowManager' and layout.find(f".//Panel[@id='{PANEL_ID}']") is not None:
             self.main.doWorkspaceActivated(state)
-            self.rename_tab()
 
     def start(self, *_):
         self.main.showPanel(PANEL_ID, True)
-        self.rename_tab()
         dock = self.window.window()
         if type(dock).__name__ == 'YDock' and dock.width < self.window.minimumWidth:
             sections = dock.findChildren('YPanel')
