@@ -7,7 +7,7 @@ from PythonQt import QtCore
 from PythonQt.QtGui import QApplication, QInputDialog, QColor
 
 qapp = QApplication.instance()
-app_version = '1.0.1'
+app_version = '1.0.2'
 app_name = 'Minwoo | Build CJK Global Guide'
 
 font = pFont()

@@ -15,7 +15,7 @@ from typerig.proxy.fl.objects.node import eNode, eNodesContainer
 
 
 
-app_version = "1.5.0"
+app_version = "1.5.1"
 qapp = QtGui.QApplication.instance()
 ws = pWorkspace()
 main = ws.main

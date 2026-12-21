@@ -9,7 +9,7 @@ from typerig.proxy.fl.gui.widgets import getProcessGlyphs
 
 
 qapp = QtGui.QApplication.instance()
-app_version = '1.3.0'
+app_version = '1.3.1'
 app_name = 'Minwoo | Interpolate Side Bearings'
 
 NUMBER_EXPRESSION = re.compile(r'=?\s*[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)')

@@ -1,4 +1,5 @@
 #FLM: MW: Sort Text By Form
+# Hangul code: Ryan Rho and Hyunwoo Cho (2012). See LICENSES/Hangulpy-MIT.txt
 
 import string
 import fontlab as fl6
@@ -6,7 +7,7 @@ import fontgate as fgt
 from PythonQt import QtGui
 
 qapp = QtGui.QApplication.instance()
-app_version = '1.1.1'
+app_version = '1.1.2'
 app_name = 'Minwoo | Build Asterisk'
 
 items = fl6.flItems

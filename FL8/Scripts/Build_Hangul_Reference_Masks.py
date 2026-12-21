@@ -6,7 +6,7 @@ from typerig.proxy.fl.objects.font import pFont
 from typerig.proxy.fl.objects.glyph import pGlyph
 
 qapp = QtGui.QApplication.instance()
-app_version = '1.1.0'
+app_version = '1.1.1'
 app_name = 'Minwoo | Build Hangul Reference Masks'
 
 

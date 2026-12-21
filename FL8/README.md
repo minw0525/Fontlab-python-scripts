@@ -7,16 +7,21 @@
 
 FontLab에서 설치기를 열거나 창에 드래그하면 매니저를 설치합니다. 목록에서 체크한 스크립트만 설치·업데이트합니다. 자동 업데이트는 기본적으로 꺼져 있습니다. 이름을 누르면 상세 정보와 제거·자동 업데이트·버전 고정 설정을 볼 수 있습니다. 메뉴의 원본 `#FLM:` 이름과 실행 파일명을 보존합니다. 매니저 자체에는 TypeRig이 필요하지 않으며, 일부 스크립트에는 TypeRig이 필요합니다.
 
-**0.2.3 미리보기입니다.** Python SSL이 누락된 환경에서 FontLab 내장 Qt HTTPS를 사용합니다. 인증서 검증을 유지하며 별도 라이브러리 설치가 필요하지 않습니다. macOS FontLab 8.4.2에서 실제 사용자 폴더의 최초 설치·선택 패키지 설치·메뉴 등록을 확인했습니다. Windows 및 FontLab 8.2 실기기 검증도 남아 있습니다.
+**0.2.4 미리보기입니다.** Python SSL이 누락된 환경에서 FontLab 내장 Qt HTTPS를 사용합니다. 인증서 검증을 유지하며 별도 라이브러리 설치가 필요하지 않습니다. macOS FontLab 8.4.2에서 실제 사용자 폴더의 최초 설치·선택 패키지 설치·메뉴 등록을 확인했습니다. Windows 및 FontLab 8.2 실기기 검증도 남아 있습니다.
 
 - [사용법 및 개발자 배포 절차](../Documentation/MW_SCRIPT_MANAGER.md)
 - [구현·검증 결과와 알려진 제한](../Documentation/IMPLEMENTATION_STATUS.md)
+
+## 라이선스와 출처
+
+직접 작성한 코드의 [MIT 라이선스](../LICENSE)와 [외부 코드 고지](../THIRD_PARTY_NOTICES.md)를 확인해 주세요. 매니저로 설치하면 각 패키지에 해당 고지가 함께 들어갑니다. 수동으로 배포할 때는 [LICENSE.txt](Scripts/LICENSE.txt)와 해당 외부 고지를 함께 제공해 주세요.
 
 ## [스크립트 목록](Scripts/)
 
 *   **`Adhesiontext_Korean.py` + `adhesiontext_korean/`**
     *   선택한 한글 음절, 혹은 선택한 범위 내의 한글 음절을 조합하여 랜덤한 한국어 단어 목록을 생성합니다.
     *   Generates a list of random Korean words by combining selected Hangul syllables or syllables within a selected range.
+    *   [국립국어원 《표준국어대사전》 기반 단어 420,071개의 출처와 이용 조건](Scripts/adhesiontext_korean/DATA_SOURCE.txt)
 
 *   **`Check_Negative_Side-bearing.py`**
     *   음수 사이드 베어링이 있는 글리프를 확인하고 플래그를 지정합니다.

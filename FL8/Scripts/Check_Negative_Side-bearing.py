@@ -5,7 +5,7 @@ import FL as legacy
 import fontlab as fl6
 import fontgate as fgt
 
-app_version = '1.0.1'
+app_version = '1.0.2'
 
 nT = fgt.fgNametable()
 font = pFont()

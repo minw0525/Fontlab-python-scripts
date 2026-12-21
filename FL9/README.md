@@ -1,0 +1,36 @@
+# FontLab 9
+
+[저장소 ZIP 다운로드](https://github.com/minw0525/Fontlab-python-scripts/archive/refs/heads/main.zip) 후 압축을 풀고 `FL9` 폴더를 엽니다. macOS FontLab 9.1.9829와 내장 Python 3.11 기준입니다. Windows에서는 확인하지 않았습니다.
+
+## 확장 기능
+
+[Extensions](Extensions/)에서 원하는 기능의 폴더를 열고 이름이 `Install`로 시작하는 `.vfpy` 파일을 **FontLab 9에서 한 번 실행**합니다. 설치기와 같은 폴더에 있는 `.py` 파일들이 필요합니다. 여러 버전의 FontLab을 사용한다면 Finder의 **다음으로 열기 → FontLab 9**를 선택합니다.
+
+기존 `initScript.py`가 있다면 설치 전 사본을 보관하세요. 설치기는 모듈을 기본 데이터 폴더의 `python/<Python 버전>/site-packages`에 복사하고, 사용자 데이터 폴더의 `initScript.py`에 시작 코드를 추가합니다. 작업을 저장하고 FontLab을 완전히 종료한 뒤 다시 열면 자동으로 등록됩니다. 여섯 기능 모두 TypeRig 없이 사용할 수 있습니다.
+
+| 기능 | 사용 위치 | 용도 |
+| --- | --- | --- |
+| [Script Shelf](Extensions/Script%20Shelf/) | Window → Panels → Custom Panels → Script Shelf | **+** 로 자주 쓰는 스크립트를 등록하고 드래그로 정렬합니다. |
+| [Node Utilities](Extensions/Node%20Utilities/) | View → Widgets → Node Utilities, Contour | 선택한 노드를 버튼이나 단축키로 편집합니다. |
+| [Smart Component Location](Extensions/Smart%20Component%20Location/) | View → Widgets → Smart Component Location | 선택한 스마트 컴포넌트의 축 값을 조절합니다. |
+| [Glyph Flag Dots](Extensions/Glyph%20Flag%20Dots/) | View → Show Glyph Flag Dots | 편집 창에서 글리프별 플래그 색상을 표시합니다. |
+| [Full Panel Tabs](Extensions/Full%20Panel%20Tabs/) | 세로 패널 탭에 자동 적용 | 탭 제목에 맞춰 길이를 조절합니다. |
+| [Versions](Extensions/Versions/) | Window → Panels → Custom Panels → Versions | 저장한 VFC의 이력을 로컬 Git에 기록하고 이전 윤곽을 비교합니다. `/usr/bin/git`이 필요합니다. |
+
+**업데이트**할 때는 새 폴더의 설치기를 다시 실행한 후 FontLab을 재시작합니다.
+
+**자동 실행을 해제**하려면 FontLab을 종료하고 `initScript.py`를 백업한 뒤 해당 기능의 `# BEGIN 기능명`부터 짝이 맞는 `# END 기능명`까지 지웁니다. Versions의 등록 이름은 `Font History`입니다. 다른 시작 코드는 그대로 둡니다.
+
+## 일반 스크립트
+
+[Scripts](Scripts/)의 원하는 `.py`를 FontLab 9 사용자 데이터 폴더의 `Scripts`에 복사하고 재시작한 뒤 **Script** 메뉴에서 실행합니다. 세 스크립트에는 [TypeRig](https://github.com/kateliev/TypeRig)이 필요합니다. Script Shelf에 등록할 때는 파일을 계속 보관할 위치에서 선택하세요.
+
+| 스크립트 | 용도 |
+| --- | --- |
+| [Generate Hangeul Composition](Scripts/Generate_Hangeul_Composition.py) | 선택한 초성·중성·종성으로 한글 문자열을 만듭니다. |
+| [Generate Shuffled String](Scripts/Generate_Shuffled_String.py) | 글리프 순서를 무작위로 섞어 문자열을 만듭니다. |
+| [Build Hangul Reference Masks](Scripts/Build_Hangul_Reference_Masks.py) | 한글 글리프에 참조용 마스크를 만듭니다. |
+
+## 라이선스
+
+직접 작성한 코드는 [MIT](LICENSE.txt)로 배포합니다. Generate Hangeul Composition의 한글 처리 코드에는 [Hangulpy 고지](Scripts/LICENSES/Hangulpy-MIT.txt)가 포함됩니다. [외부 코드 및 데이터 출처](../THIRD_PARTY_NOTICES.md)

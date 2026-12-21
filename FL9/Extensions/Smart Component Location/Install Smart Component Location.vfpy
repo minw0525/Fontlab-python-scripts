@@ -1,0 +1,59 @@
+"""Open in FontLab 9.1 to install the Smart Component Location panel."""
+from pathlib import Path
+import importlib.util
+import sys
+
+import fontlab
+
+
+def install_panel():
+    if not hasattr(fontlab.flGlyphInfo, "isEditable"):
+        raise RuntimeError("Smart Component Location requires FontLab 9.1.")
+    prefs = fontlab.flPreferences()
+    default = Path(prefs.dataPathDefault)
+    user_data = Path(prefs.dataPath or default)
+    version = f"{sys.version_info.major}.{sys.version_info.minor}"
+    packages = default / "python" / version / "site-packages"
+    source = Path(__file__).resolve().with_name("fl9_svc_location.py")
+    payload = source.read_bytes()
+    compile(payload, str(source), "exec")
+    target = packages / source.name
+    hook = user_data / "initScript.py"
+    block = (
+        b"# BEGIN Smart Component Location\n"
+        b"import fontlab\n"
+        b"if hasattr(fontlab.flGlyphInfo, 'isEditable'):\n"
+        b"    import fl9_svc_location\n"
+        b"    fl9_svc_location.install()\n"
+        b"# END Smart Component Location\n"
+    )
+    previous = hook.read_bytes() if hook.exists() else b""
+    addition = (b"\n" if previous and not previous.endswith(b"\n") else b"") + block
+    compile(previous + addition, str(hook), "exec")
+    packages.mkdir(parents=True, exist_ok=True)
+    if not target.exists() or target.read_bytes() != payload:
+        temp = target.with_suffix(".installing")
+        temp.write_bytes(payload)
+        temp.replace(target)
+    if block not in previous.replace(b"\r\n", b"\n"):
+        with hook.open("ab") as stream:
+            stream.write(addition)
+    old = sys.modules.get("fl9_svc_location")
+    # The module on disk may already have been updated while FontLab was open.
+    if old:
+        panel = old._panel
+        if panel and hasattr(panel, "remove"):
+            panel.remove()
+        elif panel:
+            panel.finish_drag()
+            panel.timer.stop()
+            panel.dock.hide()
+            panel.dock.deleteLater()
+    spec = importlib.util.spec_from_file_location("fl9_svc_location", target)
+    installed = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = installed
+    spec.loader.exec_module(installed)
+    installed.install()
+
+
+install_panel()

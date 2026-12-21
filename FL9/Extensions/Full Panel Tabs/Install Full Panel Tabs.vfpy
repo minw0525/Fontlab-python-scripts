@@ -1,0 +1,42 @@
+"""Open in FontLab 9 with fl9_panel_tabs.py alongside this file."""
+from pathlib import Path
+import sys
+
+import fontlab
+
+
+def install_panel_tabs():
+    if not hasattr(fontlab.flGlyphInfo, "isEditable"):
+        raise RuntimeError("Full Panel Tabs requires FontLab 9.1 or later.")
+    prefs = fontlab.flPreferences()
+    default = Path(prefs.dataPathDefault)
+    hook = Path(prefs.dataPath or default) / "initScript.py"
+    version = f"{sys.version_info.major}.{sys.version_info.minor}"
+    packages = default / "python" / version / "site-packages"
+    source = Path(__file__).resolve().with_name("fl9_panel_tabs.py")
+    payload = source.read_bytes()
+    compile(payload, str(source), "exec")
+    block = (
+        b"# BEGIN Full Panel Tabs\nimport fontlab\n"
+        b"if hasattr(fontlab.flGlyphInfo, 'isEditable'):\n"
+        b"    import fl9_panel_tabs\n    fl9_panel_tabs.install()\n"
+        b"# END Full Panel Tabs\n"
+    )
+    previous = hook.read_bytes() if hook.exists() else b""
+    addition = (b"\n" if previous and not previous.endswith(b"\n") else b"") + block
+    compile(previous + addition, str(hook), "exec")
+    packages.mkdir(parents=True, exist_ok=True)
+    target = packages / source.name
+    if not target.exists() or target.read_bytes() != payload:
+        temp = target.with_suffix(".installing")
+        temp.write_bytes(payload)
+        temp.replace(target)
+    if block not in previous.replace(b"\r\n", b"\n"):
+        with hook.open("ab") as stream:
+            stream.write(addition)
+
+    import fl9_panel_tabs
+    fl9_panel_tabs.install()
+
+
+install_panel_tabs()

@@ -4,7 +4,7 @@ import fontlab as fl6
 from typerig.proxy.fl.objects.font import pFont
 from typerig.proxy.fl.gui.widgets import getProcessGlyphs
 
-app_version = '1.0.0'
+app_version = '1.0.1'
 
 def findGlyphsWithAnchor(findAnchorNames, targetScope):
     foundGlyphs = []

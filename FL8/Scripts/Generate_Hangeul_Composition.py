@@ -1,4 +1,5 @@
 #FLM: MW: Generate Hangeul Composition
+# Hangul code: Ryan Rho and Hyunwoo Cho (2012). See LICENSES/Hangulpy-MIT.txt
 
 import string
 from itertools import product
@@ -11,7 +12,7 @@ from typerig.proxy.fl.gui.widgets import *
 from typerig.proxy.fl.gui import QtGui
 from PythonQt import QtCore
 
-app_version = '1.13.0'
+app_version = '1.13.1'
 app_name = 'Minwoo | Generate Hangeul Composition'
 qapp = QtGui.QApplication.instance()
 flP = fl6.flPackage(fl6.CurrentFont())

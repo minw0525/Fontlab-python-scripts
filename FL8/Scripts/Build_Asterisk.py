@@ -5,7 +5,7 @@ from typerig.proxy.fl.objects.glyph import pGlyph
 from PythonQt.QtGui import QApplication, QTransform, QInputDialog
 
 qapp = QApplication.instance()
-app_version = '1.0.1'
+app_version = '1.0.2'
 app_name = 'Minwoo | Build Asterisk'
 
 

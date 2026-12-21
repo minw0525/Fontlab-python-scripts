@@ -1,0 +1,47 @@
+"""Open this file in FontLab 9 with fl9_script_shelf.py alongside it."""
+from pathlib import Path
+import importlib.util
+import sys
+
+import fontlab
+
+
+def install_shelf():
+    if not hasattr(fontlab.flGlyphInfo, "isEditable"):
+        raise RuntimeError("Script Shelf requires FontLab 9.1 or later.")
+    prefs = fontlab.flPreferences()
+    default = Path(prefs.dataPathDefault)
+    hook = Path(prefs.dataPath or default) / "initScript.py"
+    packages = default / "python" / f"{sys.version_info.major}.{sys.version_info.minor}" / "site-packages"
+    name = "fl9_script_shelf"
+    source = Path(__file__).resolve().with_name(name + ".py")
+    payload = source.read_bytes()
+    compile(payload, str(source), "exec")
+    block = (
+        b"# BEGIN Script Shelf\nimport fontlab\n"
+        b"if hasattr(fontlab.flGlyphInfo, 'isEditable'):\n"
+        b"    import fl9_script_shelf\n    fl9_script_shelf.install()\n"
+        b"# END Script Shelf\n"
+    )
+    previous = hook.read_bytes() if hook.exists() else b""
+    addition = (b"\n" if previous and not previous.endswith(b"\n") else b"") + block
+    compile(previous + addition, str(hook), "exec")
+    packages.mkdir(parents=True, exist_ok=True)
+    target = packages / source.name
+    if not target.exists() or target.read_bytes() != payload:
+        temp = target.with_suffix(".installing")
+        temp.write_bytes(payload)
+        temp.replace(target)
+    if block not in previous.replace(b"\r\n", b"\n"):
+        with hook.open("ab") as stream:
+            stream.write(addition)
+    old_module = sys.modules.get(name)
+    previous_shelf = getattr(old_module, "_shelf", None)
+    spec = importlib.util.spec_from_file_location(name, target)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    module.install(show=True, previous=previous_shelf)
+    sys.modules[name] = module
+
+
+install_shelf()

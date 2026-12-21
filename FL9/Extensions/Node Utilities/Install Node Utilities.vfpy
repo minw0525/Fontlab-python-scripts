@@ -1,0 +1,53 @@
+"""Open in FontLab 9.1 to install the Node Utilities widget."""
+from pathlib import Path
+import importlib.util
+import sys
+
+import fontlab
+
+
+def install_widget():
+    if not hasattr(fontlab.flGlyphInfo, "isEditable"):
+        raise RuntimeError("Node Utilities requires FontLab 9.1.")
+    prefs = fontlab.flPreferences()
+    default = Path(prefs.dataPathDefault)
+    user_data = Path(prefs.dataPath or default)
+    version = f"{sys.version_info.major}.{sys.version_info.minor}"
+    packages = default / "python" / version / "site-packages"
+    source = Path(__file__).resolve().with_name("fl9_node_utilities.py")
+    payload = source.read_bytes()
+    compile(payload, str(source), "exec")
+    target = packages / source.name
+    hook = user_data / "initScript.py"
+    block = (
+        b"# BEGIN Node Utilities\n"
+        b"import fontlab\n"
+        b"if hasattr(fontlab.flGlyphInfo, 'isEditable'):\n"
+        b"    import fl9_node_utilities\n"
+        b"    fl9_node_utilities.install()\n"
+        b"# END Node Utilities\n"
+    )
+    previous = hook.read_bytes() if hook.exists() else b""
+    addition = (b"\n" if previous and not previous.endswith(b"\n") else b"") + block
+    compile(previous + addition, str(hook), "exec")
+    packages.mkdir(parents=True, exist_ok=True)
+    changed = not target.exists() or target.read_bytes() != payload
+    if changed:
+        temp = target.with_suffix(".installing")
+        temp.write_bytes(payload)
+        temp.replace(target)
+    if block not in previous.replace(b"\r\n", b"\n"):
+        with hook.open("ab") as stream:
+            stream.write(addition)
+    old = sys.modules.get("fl9_node_utilities")
+    if not old or changed or Path(old.__file__).resolve() != target.resolve():
+        if old and old._controller:
+            old._controller.remove()
+        spec = importlib.util.spec_from_file_location("fl9_node_utilities", target)
+        installed = importlib.util.module_from_spec(spec)
+        sys.modules[spec.name] = installed
+        spec.loader.exec_module(installed)
+    sys.modules["fl9_node_utilities"].install(show=True)
+
+
+install_widget()

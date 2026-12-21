@@ -3,7 +3,7 @@
 import fontlab as fl6
 from typerig.proxy.fl.gui.widgets import getProcessGlyphs
 
-app_version = '1.0.1'
+app_version = '1.0.2'
 workspace = fl6.flWorkspace.instance()
 
 if workspace.getActiveCanvas() is not None:

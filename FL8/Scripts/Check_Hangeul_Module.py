@@ -1,4 +1,5 @@
 #FLM: MW: Check Hangeul Module
+# Hangul code: Ryan Rho and Hyunwoo Cho (2012). See LICENSES/Hangulpy-MIT.txt
 import string
 
 import FL as legacy
@@ -13,7 +14,7 @@ from typerig.proxy.fl.application.app import *
 from typerig.proxy.fl.gui import QtGui
 from PythonQt import QtCore
 
-app_version = '1.0.1'
+app_version = '1.0.2'
 app_name = 'Minwoo | Check Hangeul Module'
 qapp = QtGui.QApplication.instance()
 flP = fl6.flPackage(fl6.CurrentFont())

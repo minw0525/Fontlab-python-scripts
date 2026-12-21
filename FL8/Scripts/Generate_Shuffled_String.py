@@ -8,7 +8,7 @@ import PythonQt.QtGui as QtGui
 from typerig.proxy.fl.gui.widgets import getProcessGlyphs
 
 qapp = QtGui.QApplication.instance()
-app_version = '1.0.1'
+app_version = '1.0.2'
 app_name = 'Minwoo | Generate Shuffled String'
 
 class ShuffleDialog:

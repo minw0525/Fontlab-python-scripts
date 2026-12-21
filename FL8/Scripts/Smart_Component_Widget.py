@@ -11,7 +11,7 @@ from typerig.proxy.fl.gui import QtGui
 
 from PythonQt import QtCore
 
-app_version = '1.0.0'
+app_version = '1.0.1'
 app_name = 'Minwoo | Smart Component Widget'
 
 os = sys.platform

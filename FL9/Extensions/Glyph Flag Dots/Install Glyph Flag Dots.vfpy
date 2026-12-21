@@ -1,0 +1,67 @@
+"""Open this file in FontLab 9 to install Glyph Flag Dots."""
+from pathlib import Path
+import importlib
+import sys
+
+import fontlab
+
+
+def install_glyph_flag_dots():
+    if not hasattr(fontlab.flCanvas, "appendPythonPainter") or not hasattr(fontlab.flGlyph, "glyphMark"):
+        raise RuntimeError("Glyph Flag Dots requires FontLab 9.1.")
+    prefs = fontlab.flPreferences()
+    default_data = Path(prefs.dataPathDefault)
+    user_data = Path(prefs.dataPath or default_data)
+    version = f"{sys.version_info.major}.{sys.version_info.minor}"
+    packages = default_data / "python" / version / "site-packages"
+    module = "fl9_glyph_flag_dots"
+    source = Path(__file__).resolve().with_name(module + ".py")
+    target = packages / source.name
+    payload = source.read_bytes()
+    compile(payload, str(source), "exec")
+
+    hook = user_data / "initScript.py"
+    existing = hook.read_bytes() if hook.exists() else b""
+    block = (
+        b"# BEGIN Glyph Flag Dots\n"
+        b"import fontlab\n"
+        b"if hasattr(fontlab.flCanvas, 'appendPythonPainter') and hasattr(fontlab.flGlyph, 'glyphMark'):\n"
+        b"    import fl9_glyph_flag_dots\n"
+        b"    fl9_glyph_flag_dots.install()\n"
+        b"# END Glyph Flag Dots\n"
+    )
+    needs_hook = block not in existing.replace(b"\r\n", b"\n")
+    addition = (b"\n" if existing and not existing.endswith(b"\n") else b"") + block
+    if needs_hook:
+        compile(existing + addition, str(hook), "exec")
+
+    packages.mkdir(parents=True, exist_ok=True)
+    changed = not target.exists() or target.read_bytes() != payload
+    if changed:
+        temp = target.with_suffix(".installing")
+        temp.write_bytes(payload)
+        temp.replace(target)
+    if needs_hook:
+        with hook.open("ab") as stream:
+            stream.write(addition)
+    importlib.invalidate_caches()
+    loaded = sys.modules.get(module)
+    if loaded is not None and (changed or not hasattr(loaded, "install_view_action")):
+        # Unregister live callbacks before replacing the code that owns them.
+        if hasattr(loaded, "remove"):
+            loaded.remove()
+        else:
+            loaded._timer.stop()
+        for canvas in fontlab.flWorkspace.instance().canvases() or ():
+            token = loaded._tokens.get(canvas.id)
+            if token is not None:
+                canvas.removePythonPainter(token)
+        action = getattr(loaded, "_action", None)
+        if action is not None:
+            action.deleteLater()
+        importlib.reload(loaded)
+    importlib.import_module(module).install()
+    print(f"Glyph Flag Dots installed. Startup: {hook}")
+
+
+install_glyph_flag_dots()

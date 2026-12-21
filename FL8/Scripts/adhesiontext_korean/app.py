@@ -1,4 +1,5 @@
 # Implementation loaded by the launcher in the parent folder.
+# Hangul code: ../LICENSES/Hangulpy-MIT.txt | Word list: DATA_SOURCE.txt
 
 import string, os, random
 
@@ -14,7 +15,7 @@ from PythonQt import QtCore
 
 
 app_name = 'Minwoo | adhesiontext Hangeul for Fontlab'
-app_version = '1.0.1'
+app_version = '1.0.2'
 qapp = QtGui.QApplication.instance()
 flP = None
 EXTENSION_KEY = "com.Minwoo.adhesiontextForFontlab"

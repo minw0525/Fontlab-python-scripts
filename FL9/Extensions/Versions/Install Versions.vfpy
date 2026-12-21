@@ -1,0 +1,73 @@
+"""Open once in FontLab 9.1 to register the Versions dock and launcher."""
+from pathlib import Path
+import importlib.util
+import sys
+import tempfile
+
+import fontlab
+
+
+def install_history():
+    if not hasattr(fontlab.flGlyphInfo, 'isEditable'):
+        raise RuntimeError('Versions requires FontLab 9.1 or later.')
+    prefs = fontlab.flPreferences()
+    default = Path(prefs.dataPathDefault)
+    hook = Path(prefs.dataPath or default) / 'initScript.py'
+    packages = default / 'python' / f'{sys.version_info.major}.{sys.version_info.minor}' / 'site-packages'
+    block = (
+        b"# BEGIN Font History\nimport fontlab\n"
+        b"if hasattr(fontlab.flGlyphInfo, 'isEditable'):\n"
+        b"    import fl9_history\n    fl9_history.install()\n"
+        b"# END Font History\n"
+    )
+    startup = hook.read_bytes() if hook.exists() else b''
+    addition = (b'\n' if startup and not startup.endswith(b'\n') else b'') + block
+    compile(startup + addition, str(hook), 'exec')
+    files = {}
+    for name in ('fl9_history_store', 'fl9_history_backup', 'fl9_history_diff',
+                 'fl9_history_overview', 'fl9_history'):
+        source = Path(__file__).resolve().with_name(name + '.py')
+        files[name] = source.read_bytes()
+        compile(files[name], str(source), 'exec')
+
+    launcher = hook.parent / 'Scripts/Versions.vfpy'
+    payload = Path(__file__).resolve().with_name(launcher.name).read_bytes()
+    compile(payload, str(launcher), 'exec')
+    if launcher.exists() and launcher.read_bytes() != payload:
+        raise RuntimeError(f'Another script already uses {launcher}')
+    launcher.parent.mkdir(parents=True, exist_ok=True)
+    if not launcher.exists():
+        with launcher.open('xb') as stream:
+            stream.write(payload)
+    legacy = launcher.with_name('Font History.vfpy')
+    if legacy.is_file() and not legacy.is_symlink() and legacy.read_bytes().replace(
+            b'#FLM: Font History', b'#FLM: Versions', 1) == payload:
+        backup = Path(tempfile.mkdtemp(prefix='FL9-Tools-backup-', dir=hook.parent))
+        for path in (legacy, legacy.with_suffix('.vfpyc')):
+            if path.is_file() and not path.is_symlink():
+                path.rename(backup / path.name)
+        print('Versions backup:', backup)
+
+    previous = getattr(sys.modules.get('fl9_history'), '_window', None)
+    if previous and not hasattr(previous, 'menu'):
+        previous.window.close()
+        previous.window.deleteLater()
+        previous = None
+    packages.mkdir(parents=True, exist_ok=True)
+    for name, payload in files.items():
+        target = packages / (name + '.py')
+        if not target.exists() or target.read_bytes() != payload:
+            temp = target.with_suffix('.installing')
+            temp.write_bytes(payload)
+            temp.replace(target)
+        spec = importlib.util.spec_from_file_location(name, target)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        sys.modules[name] = module
+    sys.modules['fl9_history'].install(show=True, previous=previous)
+    if block not in startup.replace(b'\r\n', b'\n'):
+        with hook.open('ab') as stream:
+            stream.write(addition)
+
+
+install_history()

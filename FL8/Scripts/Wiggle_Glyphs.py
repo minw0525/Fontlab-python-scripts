@@ -1,4 +1,5 @@
 #FLM: MW: Wiggle Glyphs
+# Portions from TypeRig by Vassil Kateliev. See LICENSES/TypeRig-BSD-3-Clause.txt
 import math, random, warnings
 
 import fontlab as fl6
@@ -60,7 +61,7 @@ color_coral = QtGui.QColor('coral')
 
 
 # init ====
-app_name, app_version = 'Minwoo | Wiggle Glyphs', '1.0.1'
+app_name, app_version = 'Minwoo | Wiggle Glyphs', '1.0.2'
 
 
 # Style Sheet ====

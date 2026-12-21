@@ -1,0 +1,31 @@
+Korean Dictionary.txt · 한국어 단어 목록
+
+국립국어원 《표준국어대사전》 표제어를 가공한 420,071개 항목입니다.
+https://stdict.korean.go.kr/
+
+korean-word-game/db에서 2018년 11월 13일에 발췌한 것으로 밝힌
+ko-KR 자료 kr_korean.csv에서 이 파일을 바이트 단위까지 재현할 수 있습니다.
+최초 다운로드 경로는 확인되지 않았습니다.
+https://github.com/korean-word-game/db
+https://drive.google.com/file/d/1PdzYubqcPKAIsHRtWZEFdQ1m4-fba6Oj/view
+
+가공 방법
+1. UTF-8 BOM이 있는 CSV 508,142행의 첫 열을 원래 순서대로 읽습니다.
+2. 아래 정규식에 전체가 일치하는 표제어만 남깁니다.
+   [가-힣](?:[가-힣^ -]*[가-힣-])?
+3. 하이픈(-)을 지우고 캐럿(^)을 공백 한 칸으로 바꿉니다.
+4. 중복은 처음 나온 항목만 남깁니다. UTF-8로 BOM 없이 저장하고,
+   항목 사이에만 LF를 넣습니다.
+
+SHA-256
+kr_korean.csv          31a577f498022893df69890fc5c7799bc8db30a5d7b27dba4598671105af0f70
+Korean Dictionary.txt  01d0e055b6aff49827e1c892131b35e458a7d4a1d3d559a9f1f2e4fc62f3c68b
+
+이용 조건
+이 목록은 코드의 라이선스 적용 대상에서 제외합니다.
+국립국어원의 현행 정책은 별도 표시가 없는 자료에 저작자표시-동일조건변경허락
+2.0 대한민국(CC BY-SA 2.0 KR)을 명시합니다. 이 정책이 2018년 발췌본에도
+적용되는지는 확인되지 않았습니다. 재배포 시 출처와 가공 내역을 유지하고
+해당 자료의 이용 조건을 확인해 주세요.
+https://kdict.korean.go.kr/info/copyright
+https://creativecommons.org/licenses/by-sa/2.0/kr/
