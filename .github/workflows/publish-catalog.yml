@@ -1,12 +1,12 @@
-name: Publish script catalog
+name: Publish FL8 script catalog
 
 on:
   push:
     branches: [main]
     paths:
-      - 'FL8 Scripts/**'
-      - 'manager/**'
-      - 'tools/release-scripts.json'
+      - 'FL8/Scripts/**'
+      - 'FL8/manager/**'
+      - 'FL8/release-scripts.json'
       - 'tools/build_manifest.py'
       - '.github/workflows/publish-catalog.yml'
   workflow_dispatch:
@@ -15,7 +15,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: publish-script-catalog
+  group: publish-fl8-catalog
   cancel-in-progress: false
 
 jobs:
@@ -37,10 +37,10 @@ jobs:
             ref=$(git rev-parse HEAD)
             python -m unittest discover -s tests -q
             python tools/build_manifest.py --manager-ref "$ref" --scripts-ref "$ref" --source-root .
-            if git diff --quiet -- manifest.json; then
+            if git diff --quiet -- FL8/manifest.json; then
               exit 0
             fi
-            git add manifest.json
+            git add FL8/manifest.json
             git commit -m 'Publish verified script catalog'
             if git push origin HEAD:refs/heads/main; then
               exit 0

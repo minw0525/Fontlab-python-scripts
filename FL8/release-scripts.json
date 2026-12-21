@@ -15,12 +15,12 @@
       ],
       "entrypoint": "Adhesiontext_Korean.py",
       "files": [
-        "FL8 Scripts/Adhesiontext_Korean.py",
-        "FL8 Scripts/adhesiontext_korean/Korean Dictionary.txt",
-        "FL8 Scripts/adhesiontext_korean/__init__.py",
-        "FL8 Scripts/adhesiontext_korean/app.py"
+        "FL8/Scripts/Adhesiontext_Korean.py",
+        "FL8/Scripts/adhesiontext_korean/Korean Dictionary.txt",
+        "FL8/Scripts/adhesiontext_korean/__init__.py",
+        "FL8/Scripts/adhesiontext_korean/app.py"
       ],
-      "version_file": "FL8 Scripts/adhesiontext_korean/app.py"
+      "version_file": "FL8/Scripts/adhesiontext_korean/app.py"
     },
     {
       "id": "check-negative-side-bearing",
@@ -37,7 +37,7 @@
       ],
       "entrypoint": "Check_Negative_Side-bearing.py",
       "files": [
-        "FL8 Scripts/Check_Negative_Side-bearing.py"
+        "FL8/Scripts/Check_Negative_Side-bearing.py"
       ]
     },
     {
@@ -55,7 +55,7 @@
       ],
       "entrypoint": "Check_Hangeul_Module.py",
       "files": [
-        "FL8 Scripts/Check_Hangeul_Module.py"
+        "FL8/Scripts/Check_Hangeul_Module.py"
       ]
     },
     {
@@ -73,7 +73,7 @@
       ],
       "entrypoint": "Expand_Component_Sources.py",
       "files": [
-        "FL8 Scripts/Expand_Component_Sources.py"
+        "FL8/Scripts/Expand_Component_Sources.py"
       ]
     },
     {
@@ -91,7 +91,7 @@
       ],
       "entrypoint": "Flag_Glyphs.py",
       "files": [
-        "FL8 Scripts/Flag_Glyphs.py"
+        "FL8/Scripts/Flag_Glyphs.py"
       ]
     },
     {
@@ -109,7 +109,7 @@
       ],
       "entrypoint": "Generate_Hangeul_Composition.py",
       "files": [
-        "FL8 Scripts/Generate_Hangeul_Composition.py"
+        "FL8/Scripts/Generate_Hangeul_Composition.py"
       ]
     },
     {
@@ -127,7 +127,7 @@
       ],
       "entrypoint": "Jitter_Glyphs.py",
       "files": [
-        "FL8 Scripts/Jitter_Glyphs.py"
+        "FL8/Scripts/Jitter_Glyphs.py"
       ]
     },
     {
@@ -145,7 +145,7 @@
       ],
       "entrypoint": "Projective_Transform.py",
       "files": [
-        "FL8 Scripts/Projective_Transform.py"
+        "FL8/Scripts/Projective_Transform.py"
       ]
     },
     {
@@ -163,7 +163,7 @@
       ],
       "entrypoint": "Reset_Component_layer.py",
       "files": [
-        "FL8 Scripts/Reset_Component_layer.py"
+        "FL8/Scripts/Reset_Component_layer.py"
       ]
     },
     {
@@ -181,7 +181,7 @@
       ],
       "entrypoint": "Wiggle_Glyphs.py",
       "files": [
-        "FL8 Scripts/Wiggle_Glyphs.py"
+        "FL8/Scripts/Wiggle_Glyphs.py"
       ]
     },
     {
@@ -199,7 +199,7 @@
       ],
       "entrypoint": "Build_Asterisk.py",
       "files": [
-        "FL8 Scripts/Build_Asterisk.py"
+        "FL8/Scripts/Build_Asterisk.py"
       ]
     },
     {
@@ -217,7 +217,7 @@
       ],
       "entrypoint": "Build_CJK_Global_Guide.py",
       "files": [
-        "FL8 Scripts/Build_CJK_Global_Guide.py"
+        "FL8/Scripts/Build_CJK_Global_Guide.py"
       ]
     },
     {
@@ -235,7 +235,7 @@
       ],
       "entrypoint": "Build_Hangul_Reference_Masks.py",
       "files": [
-        "FL8 Scripts/Build_Hangul_Reference_Masks.py"
+        "FL8/Scripts/Build_Hangul_Reference_Masks.py"
       ]
     },
     {
@@ -253,7 +253,7 @@
       ],
       "entrypoint": "Build_palt_Feature.py",
       "files": [
-        "FL8 Scripts/Build_palt_Feature.py"
+        "FL8/Scripts/Build_palt_Feature.py"
       ]
     },
     {
@@ -271,7 +271,7 @@
       ],
       "entrypoint": "Generate_Shuffled_String.py",
       "files": [
-        "FL8 Scripts/Generate_Shuffled_String.py"
+        "FL8/Scripts/Generate_Shuffled_String.py"
       ]
     },
     {
@@ -289,7 +289,7 @@
       ],
       "entrypoint": "Interpolate_Side_Bearings.py",
       "files": [
-        "FL8 Scripts/Interpolate_Side_Bearings.py"
+        "FL8/Scripts/Interpolate_Side_Bearings.py"
       ]
     },
     {
@@ -307,7 +307,7 @@
       ],
       "entrypoint": "Smart_Component_Widget.py",
       "files": [
-        "FL8 Scripts/Smart_Component_Widget.py"
+        "FL8/Scripts/Smart_Component_Widget.py"
       ]
     },
     {
@@ -323,7 +323,7 @@
       "requirements": [],
       "entrypoint": "Sort_Text_by_Form.py",
       "files": [
-        "FL8 Scripts/Sort_Text_by_Form.py"
+        "FL8/Scripts/Sort_Text_by_Form.py"
       ]
     },
     {
@@ -341,7 +341,7 @@
       ],
       "entrypoint": "Toolbox_Utilities.py",
       "files": [
-        "FL8 Scripts/Toolbox_Utilities.py"
+        "FL8/Scripts/Toolbox_Utilities.py"
       ]
     }
   ]

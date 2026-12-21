@@ -19,8 +19,8 @@ import uuid
 
 REPOSITORY = 'minw0525/Fontlab-python-scripts'
 RAW = 'https://raw.githubusercontent.com/' + REPOSITORY + '/'
-CATALOG_URL = RAW + 'main/manifest.json'
-RUNTIME_VERSION = '0.2.2'
+CATALOG_URL = RAW + 'main/FL8/manifest.json'
+RUNTIME_VERSION = '0.2.3'
 HTTPS_FALLBACK = None
 MAX_FILE = 32 * 1024 * 1024
 MAX_PACKAGE = 100 * 1024 * 1024
@@ -116,7 +116,7 @@ def validate_package(p, manager=False):
             path = relative(f.get(key))
             if PurePosixPath(path).suffix.lower() not in {'.py', '.txt', '.json', '.csv'} or '__pycache__' in path.split('/') or '.DS_Store' in path.split('/'):
                 raise ManagerError('배포할 수 없는 파일: ' + path)
-        expected_prefix = 'manager/' if manager else 'FL8 Scripts/'
+        expected_prefix = ('FL8/manager/', 'manager/') if manager else ('FL8/Scripts/', 'FL8 Scripts/')
         if not f['source'].startswith(expected_prefix):
             raise ManagerError('소스 영역이 올바르지 않습니다')
         key = path_key(f['target'])
@@ -529,7 +529,13 @@ class Store:
             key = ('manager' if manager else 'packages/' + package_id) + '/' + p['version']
             fingerprint = digest(json_bytes(sorted(p['files'], key=lambda f: f['target'])))
             if key in state['history'] and state['history'][key] != fingerprint:
-                raise ManagerError('같은 ID/버전의 파일 해시가 바뀐 배포입니다: ' + key)
+                # Compare the original repository paths for installs predating the FL8 move.
+                old_prefix = 'manager/' if manager else 'FL8 Scripts/'
+                new_prefix = 'FL8/manager/' if manager else 'FL8/Scripts/'
+                old_files = [dict(f, source=old_prefix + f['source'].removeprefix(new_prefix))
+                             for f in p['files']]
+                if state['history'][key] != digest(json_bytes(sorted(old_files, key=lambda f: f['target']))):
+                    raise ManagerError('같은 ID/버전의 파일 해시가 바뀐 배포입니다: ' + key)
             if record and not (manager and repair):
                 self.verify(record['versions'][record['active_version']], manager)
             target_wrapper = self.check_wrapper(package_id, allow_missing=True)
@@ -566,7 +572,7 @@ class Store:
                     out.write_bytes(data)
                 if hasattr(self.fetch, 'check_cancel'):
                     self.fetch.check_cancel()
-                new = copy.deepcopy(record) if record else {'versions': {}, 'auto_update': True, 'pinned': False}
+                new = copy.deepcopy(record) if record else {'versions': {}, 'auto_update': False, 'pinned': False}
                 old = new.get('active_version')
                 if old != p['version']:
                     new['previous_version'] = old

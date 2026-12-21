@@ -7,7 +7,7 @@ import re
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / 'manager'))
+sys.path.insert(0, str(ROOT / 'FL8' / 'manager'))
 from mwsm_core import Downloader, REPOSITORY, RUNTIME_VERSION, digest, is_newer_version, json_bytes, source_url, validate_manifest, version_number
 
 
@@ -36,6 +36,9 @@ def release_record(current, previous, label):
         if sorted(current['files'], key=lambda f: f['target']) == sorted(previous['files'], key=lambda f: f['target']):
             current['source_ref'] = previous['source_ref']
             return current
+        # A repository move can change source URLs without changing installed files.
+        if {f['target']: f['sha256'] for f in current['files']} == {f['target']: f['sha256'] for f in previous['files']}:
+            return current
     elif is_newer_version(current['version'], previous['version']):
         return current
     raise ValueError('Use a version above %s before publishing %s' % (previous['version'], label))
@@ -46,15 +49,15 @@ def generate(manager_ref, scripts_ref, source_root, output, manager_version=RUNT
     for ref in (manager_ref, scripts_ref):
         if not re.fullmatch('[0-9a-f]{40}', ref):
             raise ValueError('Use full immutable commit SHAs')
-    script_metadata = json.loads((ROOT / 'tools' / 'release-scripts.json').read_text(encoding='utf-8'))
-    baseline = validate_manifest(json.loads((ROOT / 'manifest.json').read_bytes()))
+    script_metadata = json.loads((ROOT / 'FL8' / 'release-scripts.json').read_text(encoding='utf-8'))
+    baseline = validate_manifest(json.loads((ROOT / 'FL8' / 'manifest.json').read_bytes()))
     published = {p['id']: p for p in baseline['scripts']}
     scripts = []
     for item in script_metadata['scripts']:
         p = {k: v for k, v in item.items() if k not in ('files', 'version_file')}
         p['source_ref'] = scripts_ref
         p['files'] = []
-        version_file = item.get('version_file', 'FL8 Scripts/' + p['entrypoint'])
+        version_file = item.get('version_file', 'FL8/Scripts/' + p['entrypoint'])
         if version_file not in item['files']:
             raise ValueError('Version source must be a package file: ' + version_file)
         for source in item['files']:
@@ -63,11 +66,11 @@ def generate(manager_ref, scripts_ref, source_root, output, manager_version=RUNT
                 raise ValueError('Local/remote mismatch: ' + source)
             if source == version_file:
                 p['version'] = script_version(data, source)
-            p['files'].append({'source': source, 'target': source.removeprefix('FL8 Scripts/'), 'sha256': digest(data)})
+            p['files'].append({'source': source, 'target': source.removeprefix('FL8/Scripts/'), 'sha256': digest(data)})
         scripts.append(release_record(p, published.get(p['id']), p['id']))
     manager = {'version': manager_version, 'source_ref': manager_ref, 'files': []}
     for name in ('main.py', 'mwsm_core.py', 'mwsm_host.py', 'mwsm_ui.py'):
-        source = 'manager/' + name
+        source = 'FL8/manager/' + name
         local = (ROOT / source).read_bytes()
         ast.parse(local, feature_version=(3, 10))
         remote = fetch(source_url(manager, {'source': source}))
@@ -86,6 +89,6 @@ if __name__ == '__main__':
     parser.add_argument('--scripts-ref', required=True)
     parser.add_argument('--source-root', type=Path)
     parser.add_argument('--manager-version', default=RUNTIME_VERSION)
-    parser.add_argument('--output', type=Path, default=ROOT / 'manifest.json')
+    parser.add_argument('--output', type=Path, default=ROOT / 'FL8' / 'manifest.json')
     args = parser.parse_args()
     generate(args.manager_ref, args.scripts_ref, args.source_root, args.output, args.manager_version)

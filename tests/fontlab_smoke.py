@@ -1,4 +1,4 @@
-"""Run in FontLab's Python console, with a separately downloaded upstream snapshot.
+"""Run in FontLab's Python console, with a repository snapshot.
 
 runpy.run_path('/absolute/project/tests/fontlab_smoke.py')['run']('/tmp/mw-upstream')
 All installed files stay in a new temporary user-data root. No font edits are run.
@@ -17,7 +17,7 @@ def run(snapshot):
     old_path = sys.path[:]
     old_bytecode = sys.dont_write_bytecode
     try:
-        sys.path.insert(0, str(ROOT / 'manager'))
+        sys.path.insert(0, str(ROOT / 'FL8' / 'manager'))
         sys.dont_write_bytecode = True
         import mwsm_core, mwsm_host, mwsm_ui
         for window in mwsm_ui._windows:
@@ -27,29 +27,15 @@ def run(snapshot):
             window.dialog.close()
         for module in (mwsm_core, mwsm_host, mwsm_ui):
             importlib.reload(module)
-        audit = json.loads((ROOT / 'Documentation/upstream-audit.json').read_text())
-        definitions = json.loads((ROOT / 'tools' / 'release-scripts.json').read_text())
-        packages = []
+        catalog = mwsm_core.validate_manifest(json.loads((ROOT / 'FL8/manifest.json').read_bytes()))
+        packages = catalog['scripts']
+        manager = catalog['manager']
         downloads = {}
-        for p, evidence in zip(definitions['scripts'], audit['packages']):
-            p = dict(p, source_ref=audit['source_ref'])
-            p['files'] = []
-            for f in evidence['files']:
-                data = (Path(snapshot) / f['path']).read_bytes()
-                assert mwsm_core.digest(data) == f['sha256']
-                entry = {'source': f['path'], 'target': f['path'].removeprefix('FL8 Scripts/'), 'sha256': f['sha256']}
-                p['files'].append(entry)
-                downloads[mwsm_core.source_url(p, entry)] = data
-            packages.append(p)
-        # Test-only commit identifier; never written as a production manifest.
-        manager = {'version': '0.1.0', 'source_ref': '0' * 40, 'files': []}
-        for name in ('main.py', 'mwsm_core.py', 'mwsm_host.py', 'mwsm_ui.py'):
-            data = (ROOT / 'manager' / name).read_bytes()
-            f = {'source': 'manager/' + name, 'target': name, 'sha256': mwsm_core.digest(data)}
-            manager['files'].append(f)
-            downloads[mwsm_core.source_url(manager, f)] = data
-        catalog = mwsm_core.validate_manifest({'schema_version': 1, 'repository': mwsm_core.REPOSITORY,
-                                                'manager': manager, 'scripts': packages})
+        for package in [manager, *packages]:
+            for entry in package['files']:
+                data = (Path(snapshot) / entry['source']).read_bytes()
+                assert mwsm_core.digest(data) == entry['sha256']
+                downloads[mwsm_core.source_url(package, entry)] = data
         user_data = Path(tempfile.mkdtemp(prefix='MW 검증 ')).resolve()
         store = mwsm_core.Store(user_data, lambda url, limit: downloads[url])
         store.install(manager, manager=True)

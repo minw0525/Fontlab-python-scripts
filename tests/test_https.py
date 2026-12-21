@@ -7,7 +7,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'manager'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'FL8' / 'manager'))
 import mwsm_core
 from mwsm_core import Downloader, ManagerError, Cancelled
 from mwsm_host import QtHttpsBridge

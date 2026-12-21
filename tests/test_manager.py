@@ -11,7 +11,7 @@ import unittest
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / 'manager'))
+sys.path.insert(0, str(ROOT / 'FL8' / 'manager'))
 from mwsm_core import (Cancelled, Downloader, ManagerError, Store, REPOSITORY,
                        digest, json_bytes, relative, safe_path, source_url,
                        validate_manifest, validate_package, wrapper)
@@ -21,7 +21,7 @@ def package(version='1.0.0', key='sample', files=None):
     files = files or {'Run.py': b'print("hello")\n'}
     p = {'id': key, 'name': key, 'version': version, 'source_ref': 'a' * 40,
          'entrypoint': next(iter(files)), 'requirements': [], 'platforms': [],
-         'files': [{'source': 'FL8 Scripts/' + name, 'target': name, 'sha256': digest(data)} for name, data in files.items()]}
+         'files': [{'source': 'FL8/Scripts/' + name, 'target': name, 'sha256': digest(data)} for name, data in files.items()]}
     return p, {source_url(p, f): files[f['target']] for f in p['files']}
 
 
@@ -29,8 +29,8 @@ def manager_package(version='0.1.0'):
     p = {'version': version, 'source_ref': 'b' * 40, 'files': []}
     data = {}
     for name in ('main.py', 'mwsm_core.py', 'mwsm_host.py', 'mwsm_ui.py'):
-        contents = (ROOT / 'manager' / name).read_bytes()
-        f = {'source': 'manager/' + name, 'target': name, 'sha256': digest(contents)}
+        contents = (ROOT / 'FL8' / 'manager' / name).read_bytes()
+        f = {'source': 'FL8/manager/' + name, 'target': name, 'sha256': digest(contents)}
         p['files'].append(f)
         data[source_url(p, f)] = contents
     return p, data
@@ -109,6 +109,16 @@ class StoreTests(unittest.TestCase):
                 self.store.install(p)
         self.assertFalse(self.store.wrapper_path('sample').exists())
 
+    def test_reinstall_after_repository_move(self):
+        old, data = package()
+        for f in old['files']:
+            content = data.pop(source_url(old, f))
+            f['source'] = 'FL8 Scripts/' + f['target']
+            self.payload[source_url(old, f)] = content
+        self.store.install(old)
+        self.store.remove('sample')
+        self.install()
+
     def test_same_version_changed_content_rejected_even_after_remove(self):
         self.install()
         self.store.remove('sample')
@@ -159,6 +169,7 @@ class StoreTests(unittest.TestCase):
 
     def test_rollback_pauses_auto_updates(self):
         first = self.install()
+        self.store.settings('sample', True, False)
         second = self.install('2.0.0')
         self.store.rollback('sample')
         record = self.store.read_state()['packages']['sample']
@@ -171,6 +182,9 @@ class StoreTests(unittest.TestCase):
         latest = self.add('2.0.0')
         new = self.add(key='new')
         catalog = {'scripts': [latest, new]}
+        self.assertEqual(self.store.updates(catalog, True), [])
+        self.assertEqual(self.store.updates(catalog), [latest])
+        self.store.settings('sample', True, False)
         self.assertEqual(self.store.updates(catalog, True), [latest])
         self.store.settings('sample', True, True)
         self.assertEqual(self.store.updates(catalog, True), [])
@@ -178,6 +192,7 @@ class StoreTests(unittest.TestCase):
 
     def test_lower_release_cannot_replace_installed_version(self):
         installed = self.install('1.10.0')
+        self.store.settings('sample', True, False)
         older = self.add('1.9.0')
         newer = self.add('1.11.0')
         catalog = {'scripts': [older, newer]}
@@ -223,7 +238,7 @@ s=Store(sys.argv[2], lambda url, limit: b'print("hello")\\n')
 s.save_state=lambda state: os._exit(73)
 s.install(p)
 '''
-        result = subprocess.run([sys.executable, '-c', code, str(ROOT / 'manager'), str(self.root), json.dumps(second)])
+        result = subprocess.run([sys.executable, '-c', code, str(ROOT / 'FL8' / 'manager'), str(self.root), json.dumps(second)])
         self.assertEqual(result.returncode, 73)
         with self.store.locked():
             pass
@@ -239,7 +254,7 @@ s=Store(sys.argv[2])
 s.save_state=lambda state: os._exit(73)
 s.remove('sample')
 '''
-        result = subprocess.run([sys.executable, '-c', code, str(ROOT / 'manager'), str(self.root)])
+        result = subprocess.run([sys.executable, '-c', code, str(ROOT / 'FL8' / 'manager'), str(self.root)])
         self.assertEqual(result.returncode, 73)
         with self.store.locked():
             pass
@@ -350,7 +365,7 @@ s=Store(sys.argv[2])
 s.save_state=lambda state: os._exit(73)
 s.migrate_wrappers()
 '''
-        result = subprocess.run([sys.executable, '-c', code, str(ROOT / 'manager'), str(self.root)])
+        result = subprocess.run([sys.executable, '-c', code, str(ROOT / 'FL8' / 'manager'), str(self.root)])
         self.assertEqual(result.returncode, 73)
         with self.store.locked():
             pass
@@ -370,7 +385,7 @@ def interrupted(*args, **kwargs):
 s.journal=interrupted
 s.migrate_wrappers()
 """
-        result = subprocess.run([sys.executable, '-c', code, str(ROOT / 'manager'), str(self.root)])
+        result = subprocess.run([sys.executable, '-c', code, str(ROOT / 'FL8' / 'manager'), str(self.root)])
         self.assertEqual(result.returncode, 73)
         with self.store.locked():
             pass
@@ -432,7 +447,7 @@ class ValidationTests(unittest.TestCase):
     def test_installer_matches_sources(self):
         sys.path.insert(0, str(ROOT / 'tools'))
         from build_installer import build
-        self.assertEqual((ROOT / 'MW_install.vfpy').read_text(), build())
+        self.assertEqual((ROOT / 'FL8' / 'MW_install_FL8.vfpy').read_text(), build())
 
 
 if __name__ == '__main__':
