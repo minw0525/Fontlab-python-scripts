@@ -1,4 +1,15 @@
 {
+  "extensions": [
+    {
+      "kind": "extension",
+      "id": "script-shelf",
+      "name": "Script Shelf",
+      "description": "자주 쓰는 스크립트를 패널에 등록하고 드래그로 순서를 바꿉니다. 패널은 도크에 붙이거나 별도 창으로 띄울 수 있습니다.",
+      "entrypoint": "fl8_script_shelf.py",
+      "version_file": "FL8/Extensions/Script Shelf/Script Shelf.vfpy",
+      "files": ["FL8/Extensions/Script Shelf/Script Shelf.vfpy"]
+    }
+  ],
   "scripts": [
     {
       "id": "adhesiontext-korean",

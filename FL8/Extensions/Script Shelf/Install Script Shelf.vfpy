@@ -1,0 +1,56 @@
+#FLM: Install Script Shelf (FontLab 8)
+"""Run in FontLab 8 with Script Shelf.vfpy in the same folder."""
+import importlib.util
+from pathlib import Path
+import sys
+
+import fontlab
+
+
+def install_shelf():
+    if hasattr(fontlab.flGlyphInfo, "isEditable"):
+        raise RuntimeError("Open this installer in FontLab 8.")
+    prefs = fontlab.flPreferences()
+    default = Path(prefs.dataPathDefault)
+    hook = Path(prefs.dataPath or default) / "initScript.py"
+    version = f"{sys.version_info.major}.{sys.version_info.minor}"
+    packages = default / "python" / version / "site-packages"
+    name = "fl8_script_shelf"
+    source = Path(__file__).resolve().with_name("Script Shelf.vfpy")
+    payload = source.read_bytes()
+    compile(payload, str(source), "exec")
+    block = (
+        b"# BEGIN Script Shelf FL8\nimport fontlab\n"
+        b"if not hasattr(fontlab.flGlyphInfo, 'isEditable'):\n"
+        b"    import fl8_script_shelf\n    fl8_script_shelf.install()\n"
+        b"# END Script Shelf FL8\n"
+    )
+    previous = hook.read_bytes() if hook.exists() else b""
+    if b"# BEGIN MW Manager FL8" in previous:
+        raise RuntimeError("Update Script Shelf in MW Manager instead.")
+    addition = (b"\n" if previous and not previous.endswith(b"\n") else b"") + block
+    compile(previous + addition, str(hook), "exec")
+    packages.mkdir(parents=True, exist_ok=True)
+    target = packages / (name + ".py")
+    if not target.exists() or target.read_bytes() != payload:
+        temp = target.with_suffix(".installing")
+        temp.write_bytes(payload)
+        temp.replace(target)
+    if block not in previous.replace(b"\r\n", b"\n"):
+        backup = hook.with_name("initScript.py.before-Script-Shelf-FL8")
+        if previous and not backup.exists():
+            backup.write_bytes(previous)
+        with hook.open("ab") as stream:
+            stream.write(addition)
+
+    spec = importlib.util.spec_from_file_location(name, target)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    old = getattr(sys, "_mw_fl8_shelf", None)
+    if old and old.panel:
+        old.close_shelf()
+    sys.modules[name] = module
+    module.show_shelf()
+
+
+install_shelf()

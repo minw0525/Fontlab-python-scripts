@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - 'FL8/Scripts/**'
+      - 'FL8/Extensions/**'
+      - 'tools/build_installer.py'
       - 'FL8/manager/**'
       - 'FL8/release-scripts.json'
       - 'tools/build_manifest.py'
@@ -35,12 +37,13 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           for attempt in 1 2 3; do
             ref=$(git rev-parse HEAD)
+            python tools/build_installer.py
             python -m unittest discover -s tests -q
             python tools/build_manifest.py --manager-ref "$ref" --scripts-ref "$ref" --source-root .
-            if git diff --quiet -- FL8/manifest.json; then
+            if git diff --quiet -- FL8/manifest.json FL8/MW_install_FL8.vfpy; then
               exit 0
             fi
-            git add FL8/manifest.json
+            git add FL8/manifest.json FL8/MW_install_FL8.vfpy
             git commit -m 'Publish verified script catalog'
             if git push origin HEAD:refs/heads/main; then
               exit 0

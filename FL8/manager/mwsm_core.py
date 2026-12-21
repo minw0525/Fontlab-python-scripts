@@ -39,11 +39,34 @@ import uuid
 REPOSITORY = 'minw0525/Fontlab-python-scripts'
 RAW = 'https://raw.githubusercontent.com/' + REPOSITORY + '/'
 CATALOG_URL = RAW + 'main/FL8/manifest.json'
-RUNTIME_VERSION = '0.2.4'
+RUNTIME_VERSION = '0.3.0'
 HTTPS_FALLBACK = None
 MAX_FILE = 32 * 1024 * 1024
 MAX_PACKAGE = 100 * 1024 * 1024
 MARKER = '# MW Script Manager owned wrapper v1\n'
+
+
+LAUNCHERS = ('Scripts/MW Manager.py', 'Scripts/MW Script Manager.py')
+SHELF_SOURCE = 'FL8/Extensions/Script Shelf/Script Shelf.vfpy'
+LEGACY_SHELF = b"""# BEGIN Script Shelf FL8
+import fontlab
+if not hasattr(fontlab.flGlyphInfo, 'isEditable'):
+    import fl8_script_shelf
+    fl8_script_shelf.install()
+# END Script Shelf FL8
+"""
+STARTUP = b"""# BEGIN MW Manager FL8
+import fontlab
+if not hasattr(fontlab.flGlyphInfo, 'isEditable'):
+    try:
+        import runpy
+        from pathlib import Path
+        _mw_launcher = Path(fontlab.flPreferences.instance().dataPath) / 'Scripts' / 'MW Manager.py'
+        runpy.run_path(str(_mw_launcher), run_name='mw_startup')
+    except Exception as _mw_error:
+        print('MW Manager:', _mw_error)
+# END MW Manager FL8
+"""
 
 
 class ManagerError(Exception):
@@ -124,6 +147,11 @@ def validate_package(p, manager=False):
             raise ManagerError('requirements 형식 오류')
         if not isinstance(p.get('platforms', []), list) or not set(p.get('platforms', [])) <= {'macos', 'windows'}:
             raise ManagerError('platforms 형식 오류')
+    extension = p.get('kind') == 'extension'
+    if extension and (manager or p.get('id') != 'script-shelf' or p.get('entrypoint') != 'fl8_script_shelf.py'):
+        raise ManagerError('지원하지 않는 확장 기능입니다')
+    if not manager and not extension and path_key(p['id']) == 'script-shelf':
+        raise ManagerError('확장 기능 전용 ID입니다')
     files = p.get('files')
     if not isinstance(files, list) or not 0 < len(files) <= 500:
         raise ManagerError('파일 목록이 없거나 너무 큽니다')
@@ -131,6 +159,12 @@ def validate_package(p, manager=False):
     for f in files:
         if not isinstance(f, dict):
             raise ManagerError('파일 메타데이터 오류')
+        if not re.fullmatch('[0-9a-f]{64}', str(f.get('sha256', ''))):
+            raise ManagerError('SHA-256 형식 오류')
+        if extension:
+            if len(files) != 1 or f.get('source') != SHELF_SOURCE or f.get('target') != p['entrypoint']:
+                raise ManagerError('확장 기능 파일 경로 오류')
+            continue
         for key in ('source', 'target'):
             path = relative(f.get(key))
             if PurePosixPath(path).suffix.lower() not in {'.py', '.txt', '.json', '.csv'} or '__pycache__' in path.split('/') or '.DS_Store' in path.split('/'):
@@ -142,8 +176,6 @@ def validate_package(p, manager=False):
         if key in targets or any(key.startswith(t + '/') or t.startswith(key + '/') for t in targets):
             raise ManagerError('중복되거나 충돌하는 파일 경로')
         targets.add(key)
-        if not re.fullmatch('[0-9a-f]{64}', str(f.get('sha256', ''))):
-            raise ManagerError('SHA-256 형식 오류')
     entry = p.get('entrypoint', 'main.py' if manager else '')
     relative(entry)
     if entry not in {f['target'] for f in files} or not entry.endswith('.py'):
@@ -160,12 +192,18 @@ def validate_manifest(m):
     if not isinstance(m.get('scripts'), list):
         raise ManagerError('스크립트 목록 오류')
     ids = set()
-    for p in m['scripts']:
-        validate_package(p)
-        key = path_key(p['id'])
-        if key in ids:
-            raise ManagerError('중복 스크립트 ID')
-        ids.add(key)
+    extensions = m.get('extensions', [])
+    if not isinstance(extensions, list):
+        raise ManagerError('확장 기능 목록 오류')
+    for items, extension in ((m['scripts'], False), (extensions, True)):
+        for p in items:
+            validate_package(p)
+            if (p.get('kind') == 'extension') != extension:
+                raise ManagerError('잘못된 패키지 분류')
+            key = path_key(p['id'])
+            if key in ids:
+                raise ManagerError('중복 패키지 ID')
+            ids.add(key)
     return m
 
 
@@ -283,10 +321,11 @@ def validate_state(s):
 
 
 def wrapper(package_id=None, header=None):
-    name = 'MW Script Manager' if package_id is None else 'MW · ' + token(package_id)
+    name = 'MW Manager' if package_id is None else 'MW · ' + token(package_id)
     header = header or '#FLM: ' + name
     if not header.startswith('#FLM:') or any(ord(c) < 32 for c in header):
         raise ManagerError('잘못된 메뉴 이름')
+    startup = package_id is None and header == '#FLM: MW Manager'
     return (header + '\n' + MARKER +
             'from pathlib import Path\nimport json, runpy\nfrom fontlab import flPreferences\n'
             '_mw_root = Path(flPreferences.instance().dataPath) / "script_manager"\n'
@@ -295,7 +334,22 @@ def wrapper(package_id=None, header=None):
             'if not isinstance(_mw_version, str) or not _mw_version or any(c not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-" for c in _mw_version) or _mw_version in (".", ".."):\n'
             '    raise RuntimeError("Invalid manager version")\n'
             '_mw_main = _mw_root / "manager" / _mw_version / "main.py"\n'
-            'runpy.run_path(str(_mw_main), init_globals={"MW_PACKAGE_ID": ' + repr(package_id) + '}, run_name="__main__")\n').encode('utf-8')
+            'runpy.run_path(str(_mw_main), init_globals={"MW_PACKAGE_ID": ' +
+            ('"script-shelf" if __name__ == "mw_startup" else None' if startup else repr(package_id)) +
+            '}, run_name="__main__")\n').encode('utf-8')
+
+
+def shelf_registration(data):
+    normalized = data.replace(b'\r\n', b'\n')
+    markers = (b'Script Shelf FL8', b'MW Manager FL8', b'fl8_script_shelf')
+    for block in (LEGACY_SHELF, STARTUP):
+        if normalized.count(block) == 1:
+            rest = normalized.replace(block, b'')
+            if not any(marker in rest for marker in markers):
+                return block
+    if any(marker in normalized for marker in markers):
+        raise ManagerError('initScript.py에 직접 수정했거나 중복된 시작 코드가 있습니다')
+    return None
 
 
 class Store:
@@ -310,6 +364,36 @@ class Store:
         self.root.mkdir(exist_ok=True)
         for name in ('staging', 'logs'):
             safe_path(self.root, name).mkdir(exist_ok=True)
+
+    def startup_file(self):
+        return safe_path(self.user_data, 'initScript.py')
+
+    def manual_shelf(self):
+        path = self.startup_file()
+        return path.exists() and shelf_registration(path.read_bytes()) == LEGACY_SHELF
+
+    def startup_change(self, record, remove=False, convert=False):
+        path = self.startup_file()
+        original = path.read_bytes() if path.exists() else b''
+        block = shelf_registration(original)
+        if record and block != STARTUP:
+            raise ManagerError('MW Manager 시작 코드를 확인하세요: initScript.py')
+        if not record and (block == STARTUP or (block == LEGACY_SHELF) != convert):
+            raise ManagerError('시작 등록이 변경되었습니다. 새로고침 후 다시 시도하세요.')
+        replacement = b'' if remove else STARTUP
+        if block:
+            if block not in original:
+                block = block.replace(b'\n', b'\r\n')
+                replacement = replacement.replace(b'\n', b'\r\n')
+            if block not in original:
+                raise ManagerError('시작 코드의 줄바꿈 형식을 확인하세요')
+            data = original.replace(block, replacement)
+        else:
+            data = original + (b'\n' if original and not original.endswith(b'\n') else b'') + replacement
+        compile(data, str(path), 'exec')
+        if data != original and original and not remove:
+            atomic_write(safe_path(self.root, 'initScript.before-MW.py.bak'), original)
+        return path, data
 
     def read_state(self):
         path = safe_path(self.root, 'state.json')
@@ -385,8 +469,8 @@ class Store:
                 name = data.get('wrapper')
                 if name:
                     path = safe_path(self.user_data, name)
-                    package_id = None if name == 'Scripts/MW Script Manager.py' else path.stem
-                    if name != 'Scripts/MW Script Manager.py' and not name.startswith('Scripts/MW Scripts/'):
+                    package_id = None if name in LAUNCHERS else path.stem
+                    if name not in LAUNCHERS + ('initScript.py',) and not name.startswith('Scripts/MW Scripts/'):
                         raise ManagerError('복구 래퍼 경로 오류')
                     if path.exists():
                         actual = digest(path.read_bytes())
@@ -400,7 +484,10 @@ class Store:
                 for source, dest in reversed(data['moves']):
                     # Journals may only rename managed storage or a generated wrapper.
                     for name in (source, dest):
-                        if not name.startswith(('script_manager/staging/', 'script_manager/packages/', 'script_manager/manager/', 'Scripts/MW Scripts/')):
+                        if name == 'initScript.py':
+                            if name != source or data.get('wrapper') != name or dest != (stage / 'wrapper.py').relative_to(self.user_data).as_posix():
+                                raise ManagerError('시작 코드 복구 경로 오류')
+                        elif name not in LAUNCHERS and not name.startswith(('script_manager/staging/', 'script_manager/packages/', 'script_manager/manager/', 'Scripts/MW Scripts/')):
                             raise ManagerError('복구 기록의 경로가 올바르지 않습니다')
                     source, dest = safe_path(self.user_data, source), safe_path(self.user_data, dest)
                     if not source.exists() and dest.exists():
@@ -447,7 +534,8 @@ class Store:
 
     def wrapper_path(self, package_id=None):
         if package_id is None:
-            return safe_path(self.user_data, 'Scripts/MW Script Manager.py')
+            legacy = safe_path(self.user_data, LAUNCHERS[1])
+            return legacy if legacy.exists() else safe_path(self.user_data, LAUNCHERS[0])
         record = self.read_state()['packages'].get(package_id, {})
         filename = record.get('wrapper', {}).get('filename', token(package_id) + '.py')
         return self.named_wrapper_path(filename)
@@ -470,7 +558,19 @@ class Store:
         changed = []
         with self.locked():
             state = self.read_state()
+            if state['manager'] and self.wrapper_path().name == 'MW Script Manager.py':
+                old = self.check_wrapper(None)
+                target = safe_path(self.user_data, LAUNCHERS[0])
+                if target.exists():
+                    if target.read_bytes() != wrapper():
+                        raise ManagerError('기존 파일과 충돌합니다: ' + str(target))
+                else:
+                    atomic_write(target, wrapper())
+                old.unlink()
+                changed.append('manager')
             for key, record in state['packages'].items():
+                if record['versions'][record['active_version']].get('kind') == 'extension':
+                    continue
                 if record.get('wrapper', {}).get('source_version') == record['active_version']:
                     continue
                 p = record['versions'][record['active_version']]
@@ -529,13 +629,15 @@ class Store:
         record = self.read_state()['packages'].get(package_id, {}) if package_id else {}
         content = wrapper(package_id, record.get('wrapper', {}).get('header'))
         if path.exists():
+            if package_id is None and path.is_file() and path.read_bytes() == wrapper(None, '#FLM: MW Script Manager'):
+                return path
             if not path.is_file() or path.read_bytes() != content:
                 raise ManagerError('기존 파일과 충돌합니다 (자동 덮어쓰기 금지): ' + str(path))
         elif not allow_missing:
             raise ManagerError('실행 래퍼가 없습니다: ' + str(path))
         return path
 
-    def install(self, p, manager=False, repair=False):
+    def install(self, p, manager=False, repair=False, convert=False):
         validate_package(p, manager)
         package_id = None if manager else p['id']
         with self.locked():
@@ -557,17 +659,26 @@ class Store:
                     raise ManagerError('같은 ID/버전의 파일 해시가 바뀐 배포입니다: ' + key)
             if record and not (manager and repair):
                 self.verify(record['versions'][record['active_version']], manager)
-            target_wrapper = self.check_wrapper(package_id, allow_missing=True)
-            if record is None and target_wrapper.exists():
-                raise ManagerError('소유 기록 없는 동명 실행 파일: ' + str(target_wrapper))
-            old_wrapper = target_wrapper
-            if not manager:
-                target_wrapper = self.named_wrapper_path(PurePosixPath(p['entrypoint']).name)
-                if target_wrapper != old_wrapper and target_wrapper.exists():
-                    raise ManagerError('기존 파일과 충돌합니다: ' + str(target_wrapper))
-                for other, other_record in state['packages'].items():
-                    if other != package_id and path_key(other_record.get('wrapper', {}).get('filename', other + '.py')) == path_key(target_wrapper.name):
-                        raise ManagerError('다른 패키지가 사용 중인 파일명: ' + target_wrapper.name)
+            extension = p.get('kind') == 'extension'
+            if extension:
+                if not state['manager'] or self.check_wrapper(None).name != 'MW Manager.py':
+                    raise ManagerError('먼저 MW Manager를 설치하세요')
+            else:
+                target_wrapper = self.check_wrapper(package_id, allow_missing=True)
+                if record is None and target_wrapper.exists():
+                    raise ManagerError('소유 기록 없는 동명 실행 파일: ' + str(target_wrapper))
+                old_wrapper = target_wrapper
+                if manager:
+                    target_wrapper = safe_path(self.user_data, LAUNCHERS[0])
+                    if target_wrapper != old_wrapper and target_wrapper.exists():
+                        raise ManagerError('기존 파일과 충돌합니다: ' + str(target_wrapper))
+                else:
+                    target_wrapper = self.named_wrapper_path(PurePosixPath(p['entrypoint']).name)
+                    if target_wrapper != old_wrapper and target_wrapper.exists():
+                        raise ManagerError('기존 파일과 충돌합니다: ' + str(target_wrapper))
+                    for other, other_record in state['packages'].items():
+                        if other != package_id and path_key(other_record.get('wrapper', {}).get('filename', other + '.py')) == path_key(target_wrapper.name):
+                            raise ManagerError('다른 패키지가 사용 중인 파일명: ' + target_wrapper.name)
             dest = self.version_dir(p, manager)
             if dest.exists() and (not record or p['version'] not in record['versions']):
                 raise ManagerError('소유 기록 없는 버전 폴더: ' + str(dest))
@@ -597,10 +708,15 @@ class Store:
                     new['previous_version'] = old
                 new['active_version'] = p['version']
                 new['versions'][p['version']] = copy.deepcopy(p)
-                meta = None if manager else self.wrapper_metadata(p, safe_path(payload, p['entrypoint']).read_bytes())
-                content = wrapper(package_id, meta['header'] if meta else None)
-                if meta:
-                    new['wrapper'] = meta
+                if extension:
+                    compile(safe_path(payload, p['entrypoint']).read_bytes(), p['entrypoint'], 'exec')
+                    target_wrapper, content = self.startup_change(record, convert=convert)
+                    old_wrapper = target_wrapper
+                else:
+                    meta = None if manager else self.wrapper_metadata(p, safe_path(payload, p['entrypoint']).read_bytes())
+                    content = wrapper(package_id, meta['header'] if meta else None)
+                    if meta:
+                        new['wrapper'] = meta
                 state['history'][key] = fingerprint
                 if manager:
                     state['manager'] = new
@@ -655,7 +771,7 @@ class Store:
 
     def updates(self, catalog, automatic=False):
         state = self.read_state()
-        return [p for p in catalog['scripts'] if p['id'] in state['packages']
+        return [p for p in catalog['scripts'] + catalog.get('extensions', []) if p['id'] in state['packages']
                 and is_newer_version(p['version'], state['packages'][p['id']]['active_version'])
                 and not state['packages'][p['id']]['pinned']
                 and (not automatic or state['packages'][p['id']]['auto_update'])]
@@ -667,7 +783,10 @@ class Store:
             previous = record.get('previous_version')
             if not previous:
                 raise ManagerError('이전 버전이 없습니다')
-            self.check_wrapper(package_id)
+            if record['versions'][previous].get('kind') == 'extension':
+                self.startup_change(record)
+            else:
+                self.check_wrapper(package_id)
             self.verify(record['versions'][previous])
             record['previous_version'], record['active_version'] = record['active_version'], previous
             record['auto_update'] = False
@@ -679,7 +798,11 @@ class Store:
         with self.locked():
             state = self.read_state()
             record = state['packages'][package_id]
-            target_wrapper = self.check_wrapper(package_id, allow_missing=True)
+            extension = record['versions'][record['active_version']].get('kind') == 'extension'
+            if extension:
+                target_wrapper, content = self.startup_change(record, remove=True)
+            else:
+                target_wrapper = self.check_wrapper(package_id, allow_missing=True)
             for p in record['versions'].values():
                 self.verify(p)
             base = safe_path(self.root, 'packages/' + token(package_id))
@@ -691,12 +814,15 @@ class Store:
             try:
                 del state['packages'][package_id]
                 self.journal(stage, state, [(source, stage / name) for source, name in
-                             ((target_wrapper, 'wrapper.py'), (base, 'package')) if source.exists()])
+                             ((target_wrapper, 'wrapper.py'), (base, 'package')) if source.exists()],
+                             target_wrapper if extension else None, content if extension else None)
                 for source, name in ((target_wrapper, 'wrapper.py'), (base, 'package')):
                     if source.exists():
                         dest = stage / name
                         os.replace(source, dest)
                         moved.append((source, dest))
+                if extension:
+                    atomic_write(target_wrapper, content)
                 self.save_state(state)
                 committed = True
                 self.log('remove ' + package_id)
@@ -713,6 +839,11 @@ class Store:
             for manager, record in [(True, state['manager'])] + [(False, r) for r in state['packages'].values()]:
                 if record:
                     self.verify(record['versions'][record['active_version']], manager)
+            hook = self.startup_file()
+            if hook.exists() and b'MW Manager FL8' in hook.read_bytes() and 'script-shelf' not in state['packages']:
+                raise ManagerError('Script Shelf 등록 상태와 일치하지 않는 백업입니다')
+            if 'script-shelf' in state['packages']:
+                self.startup_change(state['packages']['script-shelf'])
             current = safe_path(self.root, 'state.json')
             if current.exists():
                 atomic_write(safe_path(self.root, 'state.damaged-%d.json' % time.time_ns()), current.read_bytes())

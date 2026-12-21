@@ -1,4 +1,4 @@
-#FLM: MW Script Manager
+#FLM: MW Manager
 """Versioned entry point. Keep one manager runtime per FontLab session."""
 from pathlib import Path
 import importlib.util
@@ -34,6 +34,8 @@ if __name__ == '__main__':
     try:
         launch(globals().get('MW_PACKAGE_ID'))
     except Exception as exc:
+        if globals().get('MW_PACKAGE_ID') == 'script-shelf':
+            raise
         from PythonQt import QtGui
-        QtGui.QMessageBox.warning(None, 'MW Script Manager', str(exc))
+        QtGui.QMessageBox.warning(None, 'MW Manager', str(exc))
         raise

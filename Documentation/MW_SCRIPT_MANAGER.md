@@ -1,6 +1,6 @@
-# FL8 MW Script Manager
+# FL8 MW Manager
 
-FontLab 8 내장 Python/PythonQt에서 실행하는 선택형 스크립트 매니저입니다. 고정 저장소 `minw0525/Fontlab-python-scripts`의 공개 매니페스트를 읽고, 선택한 패키지만 고정 커밋에서 다운로드합니다.
+FontLab 8 내장 Python/PythonQt에서 실행하는 스크립트 및 확장 기능 매니저입니다. 고정 저장소 `minw0525/Fontlab-python-scripts`의 공개 매니페스트를 읽고, 선택한 패키지만 고정 커밋에서 다운로드합니다.
 
 매니저 코드는 `FL8/manifest.json`이 지정한 고정 커밋에서 다운로드합니다. Python SSL이 누락되면 FontLab 내장 Qt HTTPS를 사용합니다. 상세한 검증 범위는 [검증 보고서](IMPLEMENTATION_STATUS.md)를 참고하세요.
 
@@ -8,8 +8,13 @@ FontLab 8 내장 Python/PythonQt에서 실행하는 선택형 스크립트 매�
 
 1. 공개 저장소에서 `FL8/MW_install_FL8.vfpy`를 다운로드합니다.
 2. FontLab에서 파일을 열거나 FontLab 창으로 드래그합니다.
-3. 목록의 왼쪽 원을 체크하고 하단 **선택한 N개 설치 / 업데이트**를 누릅니다. 설치된 최신 항목은 중복 선택되지 않습니다. **업데이트 → 모두 선택**으로 설치한 항목을 일괄 갱신할 수 있습니다.
+3. **Scripts** 또는 **Extensions** 탭에서 항목 왼쪽 원을 체크하고 하단 **선택한 N개 설치 / 업데이트**를 누릅니다. 설치된 최신 항목은 중복 선택되지 않습니다. **업데이트 → 모두 선택**으로 설치한 항목을 일괄 갱신할 수 있습니다.
 4. 설치한 스크립트는 **Scripts → MW Scripts**에서 실행합니다. 메뉴 즉시 갱신에 실패하면 FontLab을 재시작합니다.
+5. 매니저는 **Scripts → MW Manager**에서 다시 엽니다. 새 버전이 있으면 상단의 **MW Manager 버전 업데이트**를 누르고 FontLab을 다시 시작합니다. 0.2.x 사용자는 처음 한 번 **설정 → 매니저 업데이트 / 복구**를 사용합니다.
+
+### Script Shelf
+
+**Extensions**에서 Script Shelf를 선택하고 하단 버튼으로 설치합니다. 기존 개별 설치본은 **개별 설치됨**으로 표시하며, 전환을 확인한 경우에만 FL8 시작 등록을 교체합니다. 개별 설치본의 모듈 파일과 패널 설정은 보존합니다. 제거하면 자동 실행이 해제되며 개별 설치본이 자동으로 다시 켜지지는 않습니다. 설치·업데이트·복원·제거는 FontLab을 다시 시작하면 적용됩니다.
 
 매니저는 TypeRig 없이 동작합니다. 일부 스크립트에는 TypeRig이 필요하며, 미설치 시 호환 불가 상태를 표시합니다. TypeRig을 자동 설치하지 않습니다.
 
@@ -35,7 +40,7 @@ FontLab 8 내장 Python/PythonQt에서 실행하는 선택형 스크립트 매�
 
 스크립트나 패키지 파일을 수정할 때 원본의 `app_version`을 올린 뒤 `main`에 푸시합니다. 새 패키지는 `FL8/release-scripts.json`에 등록합니다. GitHub Actions가 공개 커밋의 버전과 SHA-256을 검증한 뒤 변경된 `FL8/manifest.json`을 `main`에 게시합니다. 이전 배포보다 낮은 버전이나 버전을 올리지 않은 파일 변경은 워크플로에서 거부됩니다.
 
-매니저를 배포할 때는 `RUNTIME_VERSION`과 설치기의 버전 확인 값을 올리고 `python3 tools/build_installer.py`를 실행합니다. 매니저 코드가 `main`에 올라가면 같은 워크플로가 새 런타임을 카탈로그에 반영합니다. 기존 사용자는 **설정 → 매니저 업데이트 / 복구** 후 FontLab을 재시작하면 됩니다.
+매니저는 `FL8/manager/mwsm_core.py`의 `RUNTIME_VERSION`만 올립니다. 같은 워크플로가 설치기와 매니페스트를 함께 생성합니다. 로컬 빌드는 `python3 tools/build_installer.py`로 실행합니다. Script Shelf는 `Script Shelf.vfpy`의 `app_version`을 올립니다. 매니페스트의 `extensions` 목록에는 매니저가 직접 불러올 본체만 등록합니다.
 
 수동으로 생성하거나 확인하려면 공개된 전체 40자리 커밋 SHA를 지정합니다.
 
@@ -63,7 +68,9 @@ python3 -m unittest discover -s tests -v
 
 ## 저장과 복구
 
-설치 루트는 `flPreferences.instance().dataPath`에서 읽습니다. 실제 파일은 `script_manager/manager/<version>` 및 `script_manager/packages/<id>/<version>`에 있고, 메뉴에는 깊이 2 이내의 고정 실행 래퍼만 만듭니다. `initScript.py`는 변경하지 않습니다.
+설치 루트는 `flPreferences.instance().dataPath`에서 읽습니다. 실제 파일은 `script_manager/manager/<version>` 및 `script_manager/packages/<id>/<version>`에 있고, 메뉴에는 깊이 2 이내의 고정 실행 래퍼만 만듭니다. 매니저와 일반 스크립트만 설치하면 `initScript.py`를 변경하지 않습니다.
+
+Script Shelf를 설치하면 기존 시작 파일이 있는 경우 `script_manager/initScript.before-MW.py.bak`에 사본을 보관하고 `initScript.py`에 `# BEGIN MW Manager FL8`부터 `# END MW Manager FL8`까지의 시작 코드를 등록합니다. 시작할 때 활성 버전의 파일을 검증한 후 패널을 불러옵니다. 업데이트와 롤백은 활성 버전만 바꿉니다. 제거 시 해당 블록만 삭제합니다. 변경되었거나 중복된 등록은 자동으로 덮어쓰지 않습니다.
 
 - 파일 검증 완료 후 상태 파일을 `os.replace()`로 전환합니다. 설치 과정에서 내려받은 개별 스크립트를 실행하지 않습니다.
 - 모든 쓰기 작업을 OS 파일 잠금으로 직렬화합니다. 비정상 종료 시 잠금은 OS가 해제하며, 남은 트랜잭션 저널은 다음 작업에서 복구합니다. 제거 도중 종료된 경우 다음 매니저 실행/작업 전에 복구가 필요할 수 있습니다.

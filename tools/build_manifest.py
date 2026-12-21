@@ -44,16 +44,18 @@ def release_record(current, previous, label):
     raise ValueError('Use a version above %s before publishing %s' % (previous['version'], label))
 
 
-def generate(manager_ref, scripts_ref, source_root, output, manager_version=RUNTIME_VERSION):
+def generate(manager_ref, scripts_ref, source_root, output):
     fetch = Downloader()
     for ref in (manager_ref, scripts_ref):
         if not re.fullmatch('[0-9a-f]{40}', ref):
             raise ValueError('Use full immutable commit SHAs')
     script_metadata = json.loads((ROOT / 'FL8' / 'release-scripts.json').read_text(encoding='utf-8'))
     baseline = validate_manifest(json.loads((ROOT / 'FL8' / 'manifest.json').read_bytes()))
-    published = {p['id']: p for p in baseline['scripts']}
+    published = {p['id']: p for p in baseline['scripts'] + baseline.get('extensions', [])}
     scripts = []
-    for item in script_metadata['scripts']:
+    extensions = []
+    for item in script_metadata['scripts'] + script_metadata['extensions']:
+        extension = item.get('kind') == 'extension'
         p = {k: v for k, v in item.items() if k not in ('files', 'version_file')}
         p['source_ref'] = scripts_ref
         p['files'] = []
@@ -66,9 +68,11 @@ def generate(manager_ref, scripts_ref, source_root, output, manager_version=RUNT
                 raise ValueError('Local/remote mismatch: ' + source)
             if source == version_file:
                 p['version'] = script_version(data, source)
-            p['files'].append({'source': source, 'target': source.removeprefix('FL8/Scripts/'), 'sha256': digest(data)})
-        scripts.append(release_record(p, published.get(p['id']), p['id']))
-    manager = {'version': manager_version, 'source_ref': manager_ref, 'files': []}
+            target = p['entrypoint'] if extension else source.removeprefix('FL8/Scripts/')
+            p['files'].append({'source': source, 'target': target, 'sha256': digest(data)})
+        catalog = extensions if extension else scripts
+        catalog.append(release_record(p, published.get(p['id']), p['id']))
+    manager = {'version': RUNTIME_VERSION, 'source_ref': manager_ref, 'files': []}
     for name in ('main.py', 'mwsm_core.py', 'mwsm_host.py', 'mwsm_ui.py'):
         source = 'FL8/manager/' + name
         local = (ROOT / source).read_bytes()
@@ -78,7 +82,7 @@ def generate(manager_ref, scripts_ref, source_root, output, manager_version=RUNT
             raise ValueError('Manager must be committed and published before catalog generation: ' + source)
         manager['files'].append({'source': source, 'target': name, 'sha256': digest(remote)})
     manager = release_record(manager, baseline['manager'], 'manager')
-    m = validate_manifest({'schema_version': 1, 'repository': REPOSITORY, 'manager': manager, 'scripts': scripts})
+    m = validate_manifest({'schema_version': 1, 'repository': REPOSITORY, 'manager': manager, 'scripts': scripts, 'extensions': extensions})
     output.write_bytes(json_bytes(m))
     print('Verified and wrote', output)
 
@@ -88,7 +92,6 @@ if __name__ == '__main__':
     parser.add_argument('--manager-ref', required=True)
     parser.add_argument('--scripts-ref', required=True)
     parser.add_argument('--source-root', type=Path)
-    parser.add_argument('--manager-version', default=RUNTIME_VERSION)
     parser.add_argument('--output', type=Path, default=ROOT / 'FL8' / 'manifest.json')
     args = parser.parse_args()
-    generate(args.manager_ref, args.scripts_ref, args.source_root, args.output, args.manager_version)
+    generate(args.manager_ref, args.scripts_ref, args.source_root, args.output)

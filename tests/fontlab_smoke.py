@@ -60,7 +60,7 @@ def run(snapshot):
         env = mwsm_host.environment()
         env['user_data'] = str(user_data)
         window = mwsm_ui.show_manager(env)
-        window.dialog.setWindowTitle('MW Script Manager · 개발 검증 (임시 폴더)')
+        window.dialog.setWindowTitle('MW Manager · 개발 검증 (임시 폴더)')
         print(json.dumps({'root': str(user_data), 'packages_in_catalog': len(packages),
                           'installed_packages': list(store.read_state()['packages']),
                           'dictionary_bytes': Path(app.dicFileLocation).stat().st_size,

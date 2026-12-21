@@ -271,6 +271,107 @@ s.remove('sample')
         self.store.verify(p, True)
         self.assertIn('sample', self.store.read_state()['packages'])
 
+    def shelf(self, version='1.0.0'):
+        from mwsm_core import SHELF_SOURCE
+        body = b"def install():\n    import fontlab\n    fontlab.started = __name__\n"
+        p, _ = package(version, 'script-shelf', {'fl8_script_shelf.py': body})
+        p['kind'] = 'extension'
+        p['files'][0]['source'] = SHELF_SOURCE
+        self.payload[source_url(p, p['files'][0])] = body
+        return p
+
+    def install_manager(self):
+        from mwsm_core import RUNTIME_VERSION
+        m, files = manager_package(RUNTIME_VERSION)
+        self.payload.update(files)
+        self.store.install(m, manager=True)
+        return m
+
+    def test_manager_upgrade_renames_only_owned_launcher(self):
+        m = self.install_manager()
+        legacy = self.root / 'Scripts/MW Script Manager.py'
+        self.store.wrapper_path().rename(legacy)
+        legacy.write_bytes(wrapper(None, '#FLM: MW Script Manager'))
+        self.store.migrate_wrappers()
+        self.assertFalse(legacy.exists())
+        self.assertEqual(self.store.wrapper_path().name, 'MW Manager.py')
+        self.assertTrue(self.store.wrapper_path().read_bytes().startswith(b'#FLM: MW Manager\n'))
+        self.store.wrapper_path().write_text('custom')
+        with self.assertRaises(ManagerError):
+            self.store.install(m, manager=True, repair=True)
+
+    def test_extension_lifecycle_and_startup(self):
+        from types import SimpleNamespace
+        from mwsm_core import STARTUP
+        from mwsm_host import _sessions
+        m = self.install_manager()
+        hook = self.root / 'initScript.py'
+        original = b'# unrelated\r\nother = True\r\n'
+        hook.write_bytes(original)
+        self.store.install(self.shelf())
+        self.assertEqual(hook.read_bytes(), original + STARTUP)
+        self.assertFalse((self.root / 'Scripts/MW Scripts').exists())
+        self.assertFalse(self.store.migrate_wrappers())
+        newer = self.shelf('1.1.0')
+        catalog = validate_manifest({'schema_version': 1, 'repository': REPOSITORY,
+                                     'manager': m, 'scripts': [], 'extensions': [newer]})
+        self.assertEqual(self.store.updates(catalog, automatic=True), [])
+        self.assertEqual(self.store.updates(catalog), [newer])
+        self.store.install(newer)
+        self.store.rollback('script-shelf')
+        self.assertEqual(self.store.read_state()['packages']['script-shelf']['active_version'], '1.0.0')
+        self.assertEqual(hook.read_bytes(), original + STARTUP)
+        host = SimpleNamespace(flPreferences=SimpleNamespace(instance=lambda: SimpleNamespace(dataPath=str(self.root))),
+                               flGlyphInfo=SimpleNamespace(isEditable=True))
+        qt = SimpleNamespace(QtCore=SimpleNamespace(qVersion=lambda: ''),
+                             QtGui=SimpleNamespace(QDialog=True, QTableWidget=True, QProgressBar=True))
+        with patch.dict(sys.modules, fontlab=host, PythonQt=qt, mwsm_ui=SimpleNamespace(show_manager=None)):
+            exec(hook.read_bytes(), {})
+            self.assertFalse(hasattr(host, 'started'))
+            del host.flGlyphInfo.isEditable
+            exec(hook.read_bytes(), {})
+            self.assertEqual(host.started, 'fl8_script_shelf')
+        _sessions.pop('script-shelf')
+        with patch.object(self.store, 'save_state', side_effect=OSError):
+            with self.assertRaises(OSError):
+                self.store.remove('script-shelf')
+        self.assertEqual(hook.read_bytes(), original + STARTUP)
+        self.store.remove('script-shelf')
+        self.assertEqual(hook.read_bytes(), original)
+
+    def test_manual_shelf_needs_consent_and_preserves_other_code(self):
+        from mwsm_core import LEGACY_SHELF, STARTUP
+        self.install_manager()
+        hook = self.root / 'initScript.py'
+        original = b'# FL9\n' + LEGACY_SHELF + b'# user\n'
+        hook.write_bytes(original)
+        self.assertTrue(self.store.manual_shelf())
+        with self.assertRaises(ManagerError):
+            self.store.install(self.shelf())
+        with patch.object(self.store, 'save_state', side_effect=OSError):
+            with self.assertRaises(OSError):
+                self.store.install(self.shelf(), convert=True)
+        self.assertEqual(hook.read_bytes(), original)
+        self.store.install(self.shelf(), convert=True)
+        self.assertEqual(hook.read_bytes(), original.replace(LEGACY_SHELF, STARTUP))
+        self.assertEqual((self.store.root / 'initScript.before-MW.py.bak').read_bytes(), original)
+        self.store.remove('script-shelf')
+        self.assertEqual(hook.read_bytes(), b'# FL9\n# user\n')
+
+    def test_refuse_edited_hooks_and_unapproved_payloads(self):
+        from mwsm_core import LEGACY_SHELF
+        self.install_manager()
+        hook = self.root / 'initScript.py'
+        for data in (LEGACY_SHELF * 2, LEGACY_SHELF.replace(b'install()', b'custom()')):
+            hook.write_bytes(data)
+            with self.assertRaises(ManagerError):
+                self.store.install(self.shelf(), convert=True)
+            self.assertEqual(hook.read_bytes(), data)
+        p = self.shelf()
+        p['files'][0]['source'] = 'FL8/Extensions/Script Shelf/Install Script Shelf.vfpy'
+        with self.assertRaises(ManagerError):
+            validate_package(p)
+
     def test_offline_cache_and_invalid_catalog(self):
         p = self.add()
         m, data = manager_package()

@@ -1,0 +1,577 @@
+#FLM: Script Shelf
+"""Drag the shelf title onto a FontLab 8 dock or into open space to float it."""
+from pathlib import Path
+import sys
+import tokenize
+
+from PythonQt import QtCore, QtGui
+import fontlab
+
+app_version = "1.0.0"
+TITLE = "Script Shelf"
+PANEL_ID = 0x534846
+SETTINGS = "ScriptShelf/slots"
+
+
+def script_title(path):
+    try:
+        with tokenize.open(path) as stream:
+            for _ in range(12):
+                line = stream.readline().strip()
+                if line.startswith("#FLM:"):
+                    return line[5:].strip() or path.stem
+    except (OSError, SyntaxError, UnicodeError):
+        pass
+    return path.stem
+
+
+def dropped_scripts(event):
+    urls = event.mimeData().urls()
+    paths = [Path(url.toLocalFile()) for url in urls if url.isLocalFile()]
+    if len(paths) == len(urls) and all(
+        path.suffix.lower() in (".py", ".vfpy") and path.is_file() for path in paths
+    ):
+        return paths
+    return []
+
+
+class AddButton(QtGui.QToolButton):
+    def __init__(self, shelf):
+        super().__init__(shelf.panel)
+        self.shelf = shelf
+        self.setText("+")
+        self.setStyleSheet("QToolButton{font-size:14px;}")
+        self.setToolTip("Add scripts…")
+        self.setAccessibleName("Add scripts")
+        self.setFocusPolicy(QtCore.Qt.NoFocus)
+        self.setAcceptDrops(True)
+        self.clicked.connect(self.choose)
+
+    def choose(self):
+        dialog = QtGui.QFileDialog(self, "Add scripts")
+        dialog.setFileMode(QtGui.QFileDialog.ExistingFiles)
+        dialog.setNameFilter("FontLab scripts (*.py *.vfpy)")
+        if dialog.exec():
+            self.shelf.add_paths(Path(name) for name in dialog.selectedFiles())
+
+    def dragEnterEvent(self, event):
+        if dropped_scripts(event):
+            event.acceptProposedAction()
+
+    def dropEvent(self, event):
+        paths = dropped_scripts(event)
+        if paths:
+            self.shelf.add_paths(paths)
+            event.acceptProposedAction()
+
+
+class ScriptButton(QtGui.QToolButton):
+    def __init__(self, shelf, index):
+        super().__init__(shelf.panel)
+        self.shelf = shelf
+        self.index = index
+        self.press_pos = None
+        self.dragging = False
+        self.setAcceptDrops(True)
+        self.setFocusPolicy(QtCore.Qt.NoFocus)
+        self.setToolButtonStyle(QtCore.Qt.ToolButtonTextOnly)
+        self.setSizePolicy(QtGui.QSizePolicy.Ignored, QtGui.QSizePolicy.Fixed)
+        self.setFixedHeight(24)
+        self.clicked.connect(self.activate)
+
+    def load(self):
+        self.path = self.shelf.settings.value(f"{self.index}/path", "")
+        self.label = self.shelf.settings.value(f"{self.index}/label", "") or Path(self.path).stem
+        self.setToolTip(f"{self.label}\n{self.path}")
+        self.setAccessibleName(self.label)
+        self.setText(self.label)
+
+    def mousePressEvent(self, event):
+        if event.button() == QtCore.Qt.LeftButton:
+            self.press_pos = event.globalPos()
+            self.dragging = False
+        QtGui.QToolButton.mousePressEvent(self, event)
+
+    def mouseMoveEvent(self, event):
+        if self.press_pos is not None and event.buttons() & QtCore.Qt.LeftButton:
+            pos = event.globalPos()
+            if not self.dragging:
+                distance = (pos - self.press_pos).manhattanLength()
+                if distance >= QtGui.QApplication.instance().startDragDistance:
+                    self.dragging = True
+                    self.setDown(False)
+                    self.shelf.drag_timer.start()
+            if self.dragging:
+                self.shelf.preview_drop(pos)
+                event.accept()
+                return
+        QtGui.QToolButton.mouseMoveEvent(self, event)
+
+    def mouseReleaseEvent(self, event):
+        if event.button() == QtCore.Qt.LeftButton:
+            self.press_pos = None
+            if self.dragging:
+                boundary = self.shelf.drop_boundary(event.globalPos())
+                self.end_drag()
+                if boundary is not None:
+                    self.shelf.move_button(self, boundary)
+                event.accept()
+                return
+        QtGui.QToolButton.mouseReleaseEvent(self, event)
+
+    def end_drag(self):
+        if self.dragging:
+            self.dragging = False
+            self.shelf.drag_timer.stop()
+            self.shelf.drop_line.hide()
+
+    def hideEvent(self, event):
+        self.press_pos = None
+        self.end_drag()
+        QtGui.QToolButton.hideEvent(self, event)
+
+    def dragEnterEvent(self, event):
+        if len(dropped_scripts(event)) == 1:
+            event.acceptProposedAction()
+
+    def dropEvent(self, event):
+        paths = dropped_scripts(event)
+        if len(paths) == 1:
+            self.assign(paths[0])
+            event.acceptProposedAction()
+
+    def assign(self, path):
+        self.shelf.store(self.index, path)
+        self.shelf.refresh_buttons()
+
+    def choose(self):
+        dialog = QtGui.QFileDialog(self, "Choose a FontLab script")
+        dialog.setFileMode(QtGui.QFileDialog.ExistingFile)
+        dialog.setNameFilter("FontLab scripts (*.py *.vfpy)")
+        if dialog.exec():
+            self.assign(Path(dialog.selectedFiles()[0]))
+
+    def activate(self):
+        if not self.path:
+            return
+        if Path(self.path).is_file():
+            # Use the same host runner and Python context as FontLab's Script menu.
+            self.shelf.main.doRunScript(self.path)
+        else:
+            QtGui.QMessageBox.information(self, TITLE, f"Choose the new location of this script.\n{self.path}")
+            self.choose()
+
+    def contextMenuEvent(self, event):
+        if not self.path:
+            return
+        menu = QtGui.QMenu(self)
+        rename = menu.addAction("Rename Button…")
+        replace = menu.addAction("Replace Script…")
+        remove = menu.addAction("Remove from Shelf")
+        action = menu.exec(event.globalPos())
+        if action == rename:
+            dialog = QtGui.QInputDialog(self)
+            dialog.setWindowTitle(TITLE)
+            dialog.setLabelText("Button name")
+            dialog.setTextValue(self.label)
+            if dialog.exec() and dialog.textValue.strip():
+                self.shelf.settings.setValue(f"{self.index}/label", dialog.textValue.strip())
+                self.load()
+        elif action == replace:
+            self.choose()
+        elif action == remove:
+            self.shelf.remove(self.index)
+
+
+class ShelfTab(QtGui.QTabBar):
+    """FL8's own YTabBar requires a private YTab for every entry."""
+    def __init__(self, shelf):
+        super().__init__(shelf.panel)
+        self.shelf = shelf
+        self.start = None
+        self.setDocumentMode(True)
+        self.setFixedHeight(19)
+        self.setStyleSheet("""
+            QTabBar::tab {
+                background: %s; color: %s; border: 0; height: 19px;
+                font-size: 9px; font-weight: normal; letter-spacing: 0.5px;
+                padding: 0 0 0 20px;
+            }
+        """ % (shelf.header_color, shelf.text_color))
+        self.setTabsClosable(True)
+        self.addTab(TITLE.upper())
+        self.tabCloseRequested.connect(shelf.close_shelf)
+        self.setCursor(QtCore.Qt.OpenHandCursor)
+
+    def mousePressEvent(self, event):
+        if event.button() == QtCore.Qt.LeftButton:
+            self.start = event.globalPos()
+            self.offset = event.pos()
+            self.origin = self.shelf.window.pos
+            self.setCursor(QtCore.Qt.ClosedHandCursor)
+            event.accept()
+
+    def mouseMoveEvent(self, event):
+        if self.start is None or not event.buttons() & QtCore.Qt.LeftButton:
+            return
+        pos = event.globalPos()
+        if (pos - self.start).manhattanLength() >= QtGui.QApplication.instance().startDragDistance:
+            self.shelf.preview(pos, self.offset)
+        else:
+            self.cancel_preview()
+
+    def cancel_preview(self):
+        self.shelf.hint.hide()
+        if self.shelf.window.windowOpacity < 1:
+            self.shelf.window.move(self.origin)
+            self.shelf.window.setWindowOpacity(1.0)
+
+    def mouseReleaseEvent(self, event):
+        if self.start is None or event.button() != QtCore.Qt.LeftButton:
+            return
+        self.setCursor(QtCore.Qt.OpenHandCursor)
+        start, self.start = self.start, None
+        self.shelf.hint.hide()
+        pos = event.globalPos()
+        if (pos - start).manhattanLength() >= QtGui.QApplication.instance().startDragDistance:
+            self.shelf.window.setWindowOpacity(1.0)
+            group, rect, bottom = self.shelf.destination(pos, self.offset)
+            self.shelf.attach(group, rect, bottom)
+            self.shelf.save_position()
+        else:
+            self.cancel_preview()
+
+    def hideEvent(self, event):
+        if self.start is not None:
+            self.cancel_preview()
+            self.start = None
+        QtGui.QTabBar.hideEvent(self, event)
+
+
+class ResizeHandle(QtGui.QFrame):
+    def __init__(self, shelf):
+        super().__init__(shelf.panel)
+        self.shelf = shelf
+        self.start = None
+        self.setFixedHeight(13)
+        self.setCursor(QtCore.Qt.SizeVerCursor)
+        self.setToolTip("Drag to resize")
+        row = QtGui.QHBoxLayout(self)
+        row.setContentsMargins(0, 0, 0, 0)
+        grip = QtGui.QFrame()
+        grip.setAttribute(QtCore.Qt.WA_TransparentForMouseEvents)
+        grip.setFixedSize(46, 5)
+        grip.setStyleSheet("border:0; border-top:2px solid %s; border-bottom:2px solid %s;" %
+                           (shelf.grip_color, shelf.grip_color))
+        row.addWidget(grip)
+
+    def mousePressEvent(self, event):
+        if event.button() == QtCore.Qt.LeftButton:
+            self.start = event.globalPos()
+            self.initial_size = self.shelf.panel.size
+            event.accept()
+
+    def mouseMoveEvent(self, event):
+        if self.start is None or not event.buttons() & QtCore.Qt.LeftButton:
+            return
+        delta = event.globalPos() - self.start
+        height = self.initial_size.height() + (-delta.y() if self.shelf.bottom else delta.y())
+        if self.shelf.group:
+            self.shelf.panel.setFixedHeight(dock_height(self.shelf.group, height))
+        else:
+            self.shelf.window.resize(max(180, self.initial_size.width() + delta.x()), max(104, height))
+
+    def mouseReleaseEvent(self, event):
+        if self.start is not None:
+            self.start = None
+            self.shelf.save_position()
+
+
+class Shelf:
+    def __init__(self, main):
+        self.main = main
+        self.settings = QtCore.QSettings()
+        self.settings.beginGroup(SETTINGS)
+        self.prefs = QtCore.QSettings()
+        self.prefs.beginGroup("ScriptShelf")
+        self.group = None
+        self.bottom = False
+        dark = main.palette.color(QtGui.QPalette.Window).lightness() < 128
+        self.header_color, self.text_color, self.grip_color = (
+            ("#454749", "#ececec", "#b9bbbe") if dark else ("#e0e1e1", "#303131", "#777b80")
+        )
+        self.window = QtGui.QFrame(main, QtCore.Qt.Tool | QtCore.Qt.FramelessWindowHint)
+        self.window.setWindowTitle(TITLE)
+        self.window.setAttribute(QtCore.Qt.WA_ShowWithoutActivating)
+        QtGui.QVBoxLayout(self.window).setContentsMargins(0, 0, 0, 0)
+        self.hint = QtGui.QFrame(self.window, QtCore.Qt.ToolTip | QtCore.Qt.FramelessWindowHint)
+        self.hint.setAttribute(QtCore.Qt.WA_TransparentForMouseEvents)
+        self.hint.setAttribute(QtCore.Qt.WA_ShowWithoutActivating)
+        self.hint.setStyleSheet("background:#98999b; border:0;")
+        self.hint.setWindowOpacity(0.6)
+        self.panel = fontlab.CreatePanel(PANEL_ID, TITLE)
+        self.panel.setObjectName("ScriptShelf")
+        self.panel.setWindowTitle(TITLE)
+        self.panel.setMinimumWidth(180)
+        self.panel.setStyleSheet("QWidget{font-size:11px;}")
+        layout = QtGui.QVBoxLayout(self.panel)
+        layout.setSpacing(0)
+        layout.setContentsMargins(0, 0, 0, 0)
+        self.tab = ShelfTab(self)
+        layout.addWidget(self.tab)
+        scroll = QtGui.QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QtGui.QFrame.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOff)
+        layout.addWidget(scroll)
+        body = QtGui.QWidget()
+        self.rows = QtGui.QVBoxLayout(body)
+        self.rows.setAlignment(QtCore.Qt.AlignTop)
+        self.rows.setContentsMargins(6, 4, 6, 4)
+        self.rows.setSpacing(3)
+        scroll.setWidget(body)
+        body.setAutoFillBackground(False)
+        scroll.viewport().setAutoFillBackground(False)
+        self.scroll = scroll
+        self.drop_line = QtGui.QFrame(body)
+        self.drop_line.setAttribute(QtCore.Qt.WA_TransparentForMouseEvents)
+        self.drop_line.setStyleSheet("background:palette(highlight);")
+        self.drop_line.hide()
+        self.drag_timer = QtCore.QTimer(body)
+        self.drag_timer.setInterval(80)
+        self.drag_timer.timeout.connect(self.scroll_drag)
+        self.add_button = AddButton(self)
+        footer = QtGui.QWidget()
+        bar = QtGui.QHBoxLayout(footer)
+        bar.setContentsMargins(6, 2, 6, 4)
+        self.add_button.setAutoRaise(True)
+        self.add_button.setFixedSize(24, 22)
+        bar.addWidget(self.add_button)
+        bar.addStretch(1)
+        layout.addWidget(footer)
+        self.handle = ResizeHandle(self)
+        layout.addWidget(self.handle)
+        self.buttons = []
+        self.refresh_buttons()
+
+    def destination(self, pos, offset):
+        group = next((g for g in panel_groups() if g.rect.contains(g.mapFromGlobal(pos))), None)
+        bottom = bool(group and group.mapFromGlobal(pos).y() >= group.height // 2)
+        if group:
+            area = group.layout().contentsRect()
+            edge = area.bottom()
+            area.setHeight(self.height_for(group))
+            if bottom:
+                area.moveBottom(edge)
+            area.moveTopLeft(group.mapToGlobal(area.topLeft()))
+        else:
+            area = self.float_rect()
+            area.moveTopLeft(pos - QtCore.QPoint(min(offset.x(), area.width() - 12), offset.y()))
+        return group, area, bottom
+
+    def preview(self, pos, offset):
+        group, area, _ = self.destination(pos, offset)
+        if not self.group:
+            if not group:
+                self.hint.hide()
+                self.window.setWindowOpacity(0.65)
+                self.window.move(area.topLeft())
+                return
+            if self.window.windowOpacity < 1:
+                self.tab.cancel_preview()
+        self.hint.setGeometry(area)
+        self.hint.show()
+        self.hint.raise_()
+
+    def float_rect(self):
+        fallback = QtCore.QRect(100, 120, 248, 280)
+        return self.prefs.value("floatingRect", fallback)
+
+    def height_for(self, group):
+        return dock_height(group, int(self.prefs.value("dockHeight", 156)))
+
+    def release_group(self):
+        if self.group:
+            self.panel.hide()
+            self.group.layout().removeWidget(self.panel)
+            self.tabs.setSizePolicy(self.old_policy)
+            self.group = None
+
+    def attach(self, group, rect, bottom):
+        if self.group != group or self.bottom != bottom:
+            self.release_group()
+        self.bottom = bottom
+        self.panel.layout().insertWidget(0 if bottom else -1, self.handle)
+        if group:
+            self.window.hide()
+            self.panel.setFixedHeight(self.height_for(group))
+            if not self.group:
+                # FL8's tab size hint can exceed the entire dock. Let Qt allocate
+                # the remaining height instead of overlapping the two panels.
+                self.group = group
+                self.tabs = group.findChild("YTabWidget")
+                self.old_policy = self.tabs.sizePolicy
+                policy = self.tabs.sizePolicy
+                policy.setVerticalPolicy(QtGui.QSizePolicy.Ignored)
+                self.tabs.setSizePolicy(policy)
+                group.layout().insertWidget(-1 if bottom else 0, self.panel)
+            self.handle.setCursor(QtCore.Qt.SizeVerCursor)
+        else:
+            self.panel.setMinimumHeight(104)
+            self.panel.setMaximumHeight(16777215)
+            if self.panel.parentWidget() != self.window:
+                self.window.layout().addWidget(self.panel)
+            self.handle.setCursor(QtCore.Qt.SizeFDiagCursor)
+            desktop = QtGui.QApplication.desktop()
+            screen = desktop.availableGeometry(desktop.screenNumber(rect.center()))
+            rect.moveLeft(max(screen.left(), min(rect.left(), screen.right() - rect.width() + 1)))
+            rect.moveTop(max(screen.top(), min(rect.top(), screen.bottom() - rect.height() + 1)))
+            self.window.setGeometry(rect)
+            self.window.show()
+            self.window.raise_()
+        self.panel.show()
+
+    def save_position(self):
+        if self.group:
+            self.prefs.setValue("dock", panel_names(self.group)[0])
+            self.prefs.setValue("dockHeight", self.panel.height)
+            self.prefs.setValue("side", "bottom" if self.bottom else "top")
+        else:
+            self.prefs.setValue("dock", "")
+            self.prefs.setValue("floatingRect", self.window.geometry)
+
+    def close_shelf(self, *_):
+        self.release_group()
+        self.panel.hide()
+        self.window.hide()
+        self.panel.deleteLater()
+        self.window.deleteLater()
+        del sys._mw_fl8_shelf
+
+    def store(self, index, path):
+        self.settings.setValue(f"{index}/path", str(path))
+        self.settings.setValue(f"{index}/label", script_title(path))
+
+    def add_paths(self, paths):
+        index = max((button.index for button in self.buttons), default=-1) + 1
+        for path in paths:
+            self.store(index, path)
+            index += 1
+        self.refresh_buttons()
+
+    def remove(self, index):
+        self.settings.remove(str(index))
+        self.save_order([b.index for b in self.buttons if b.index != index])
+        self.refresh_buttons()
+
+    def drop_boundary(self, pos):
+        view = self.scroll.viewport()
+        if not view.rect.contains(view.mapFromGlobal(pos)):
+            return None
+        y = self.scroll.widget().mapFromGlobal(pos).y()
+        return next((i for i, button in enumerate(self.buttons)
+                     if y < button.geometry.center().y()), len(self.buttons))
+
+    def preview_drop(self, pos):
+        boundary = self.drop_boundary(pos)
+        if boundary is None or not self.buttons:
+            self.drop_line.hide()
+            return
+        last = boundary == len(self.buttons)
+        rect = self.buttons[-1 if last else boundary].geometry
+        y = rect.bottom() + 1 if last else rect.top() - 2
+        self.drop_line.setGeometry(rect.left(), y, rect.width(), 2)
+        self.drop_line.show()
+        self.drop_line.raise_()
+
+    def scroll_drag(self):
+        pos = QtGui.QCursor.pos()
+        view = self.scroll.viewport()
+        point = view.mapFromGlobal(pos)
+        if view.rect.contains(point):
+            bar = self.scroll.verticalScrollBar()
+            margin = min(16, view.height // 3)
+            if point.y() < margin:
+                bar.setValue(bar.value - 12)
+            elif point.y() >= view.height - margin:
+                bar.setValue(bar.value + 12)
+        self.preview_drop(pos)
+
+    def save_order(self, indices):
+        self.settings.setValue("order", ",".join(map(str, indices)))
+
+    def move_button(self, button, boundary):
+        start = self.buttons.index(button)
+        target = boundary - int(boundary > start)
+        if start != target:
+            self.buttons.pop(start)
+            self.buttons.insert(target, button)
+            self.rows.insertWidget(target, button)
+            self.save_order([b.index for b in self.buttons])
+
+    def refresh_buttons(self):
+        available = {int(key) for key in self.settings.childGroups() if key.isdecimal()}
+        saved = self.settings.value("order", "").split(",")
+        indices = [int(key) for key in saved if key.isdecimal() and int(key) in available]
+        indices.extend(sorted(available.difference(indices)))
+        current = {button.index: button for button in self.buttons}
+        self.buttons = []
+        for row, index in enumerate(indices):
+            button = current.pop(index, None)
+            if button is None:
+                button = ScriptButton(self, index)
+                self.rows.insertWidget(row, button)
+            button.load()
+            self.buttons.append(button)
+        for button in current.values():
+            self.rows.removeWidget(button)
+            button.hide()
+            button.deleteLater()
+        self.scroll.widget().setMinimumHeight(self.rows.minimumSize().height())
+
+
+def panel_names(group):
+    tabs = group.findChild("YTabWidget")
+    if not tabs:
+        return []
+    return [tabs.widget(i).objectName for i in range(tabs.count) if tabs.widget(i).objectName]
+
+
+def dock_height(group, height):
+    return max(104, min(height, group.height - 90))
+
+
+def panel_groups():
+    for window in QtGui.QApplication.topLevelWidgets():
+        if type(window).__name__ in ("YDock", "YFrameWindow"):
+            for group in window.findChildren("YPanel"):
+                if group.isVisible() and group.layout() and group.height >= 194 and panel_names(group):
+                    yield group
+
+
+def show_shelf(retries=0):
+    shelf = getattr(sys, "_mw_fl8_shelf", None)
+    if shelf and shelf.panel and shelf.panel.isVisible():
+        shelf.panel.window().raise_()
+        return
+    main = fontlab.MainWindow()
+    anchor = QtCore.QSettings().value("ScriptShelf/dock", "")
+    group = next((g for g in panel_groups() if anchor and anchor in panel_names(g)), None)
+    if retries and (not main or (anchor and not group)):
+        QtCore.QTimer.singleShot(300, lambda: show_shelf(retries - 1))
+        return
+    if not main:
+        return
+    if not shelf or not shelf.panel:
+        # Keep Python callbacks alive between runs of the .vfpy.
+        sys._mw_fl8_shelf = shelf = Shelf(main)
+    bottom = bool(group and shelf.prefs.value("side", "bottom") == "bottom")
+    shelf.attach(group, shelf.float_rect(), bottom)
+
+
+def install():
+    QtCore.QTimer.singleShot(300, lambda: show_shelf(10))
+
+
+if __name__ != "fl8_script_shelf":
+    show_shelf()

@@ -20,6 +20,8 @@ QPushButton { color: #444; background: transparent; border: 1px solid transparen
 QPushButton:hover { background: #eeeeee; color: #111; }
 QPushButton:focus { border: 1px solid #8b8b8b; }
 QPushButton:disabled { color: #aaa; }
+QPushButton#section { font-size: 15px; padding: 5px 12px; color: #737373; }
+QPushButton#section:checked { color: #111; font-weight: 600; border-bottom: 2px solid #171717; border-radius: 0px; }
 QPushButton#filter:checked { background: #eaeaea; color: #111; font-weight: 600; }
 QPushButton#name { text-align: left; font-size: 17px; font-weight: 400; padding: 0px; border-radius: 3px; }
 QPushButton#name:hover { background: transparent; color: #555; }
@@ -72,10 +74,11 @@ class ManagerWindow:
         self.rows = []
         self.errors = {}
         self.checked = set()
+        self.section = 'scripts'
         self.filter = 'all'
         self.detail_dialog = None
         self.dialog = QtGui.QDialog()
-        self.dialog.setWindowTitle(f"MW Script Manager {RUNTIME_VERSION}")
+        self.dialog.setWindowTitle(f"MW Manager {RUNTIME_VERSION}")
         self.dialog.setStyleSheet(STYLE)
         self.dialog.resize(760, 700)
         self.dialog.setMinimumSize(620, 480)
@@ -83,11 +86,24 @@ class ManagerWindow:
         layout.setContentsMargins(28, 24, 28, 20)
         layout.setSpacing(16)
         header = QtGui.QHBoxLayout()
-        header.addWidget(label('MW Script Manager', 'title'))
+        header.addWidget(label('MW Manager', 'title'))
         header.addStretch()
+        self.upgrade = button('', self.install_manager)
+        self.upgrade.hide()
+        header.addWidget(self.upgrade)
         self.options = button('설정', self.show_settings)
         header.addWidget(self.options)
         layout.addLayout(header)
+        tabs = QtGui.QHBoxLayout()
+        self.tabs = {}
+        for key, title in (('scripts', 'Scripts'), ('extensions', 'Extensions')):
+            control = button(title, lambda k=key: self.set_section(k), 'section')
+            control.setCheckable(True)
+            control.setChecked(key == self.section)
+            self.tabs[key] = control
+            tabs.addWidget(control)
+        tabs.addStretch()
+        layout.addLayout(tabs)
         toolbar = QtGui.QHBoxLayout()
         toolbar.setSpacing(4)
         self.filters = {}
@@ -127,13 +143,19 @@ class ManagerWindow:
         self.progress.setTextVisible(False)
         self.progress.hide()
         layout.addWidget(self.progress)
-        self.controls = [self.options, self.reload, self.select_all] + list(self.filters.values())
+        self.controls = [self.options, self.reload, self.select_all, self.upgrade] + list(self.filters.values()) + list(self.tabs.values())
         self.timer = QtCore.QTimer(self.dialog)
         self.timer.connect('timeout()', self.poll)
         self.timer.start(100)
         self.render()
         self.dialog.show()
         self.refresh()
+
+    def set_section(self, key):
+        self.section = key
+        for name, control in self.tabs.items():
+            control.setChecked(name == key)
+        self.set_filter('all')
 
     def set_filter(self, key):
         self.filter = key
@@ -172,7 +194,7 @@ class ManagerWindow:
             except Exception as exc:
                 self.store.log('error ' + str(exc))
                 self.events.put(('error', str(exc)))
-        threading.Thread(target=worker, name='MW Script Manager', daemon=True).start()
+        threading.Thread(target=worker, name='MW Manager', daemon=True).start()
 
     def poll(self):
         latest = None
@@ -255,7 +277,10 @@ class ManagerWindow:
             state = self.store.read_state()
             installed = sum(p['id'] in state['packages'] for p in selected)
             action = '업데이트' if installed == len(selected) else ('설치' if not installed else '설치 / 업데이트')
-            self.primary.setText('선택한 %d개 %s' % (len(selected), action))
+            if self.section == 'extensions' and not installed and self.manual_shelf:
+                self.primary.setText('Script Shelf를 MW Manager로 전환')
+            else:
+                self.primary.setText('선택한 %d개 %s' % (len(selected), action))
         self.primary.setEnabled(bool(selected) and not self.busy)
 
     def render(self):
@@ -264,9 +289,17 @@ class ManagerWindow:
         except ManagerError as exc:
             self.status.setText(str(exc))
             return
-        items = {p['id']: p for p in (self.manifest or {}).get('scripts', [])}
+        installed = (state['manager'] or {}).get('active_version', RUNTIME_VERSION)
+        latest = self.manifest['manager']['version'] if self.manifest else installed
+        available = is_newer_version(latest, installed) and is_newer_version(latest, RUNTIME_VERSION)
+        self.upgrade.setVisible(bool(available and not self.offline and not self.bootstrap))
+        self.upgrade.setText('MW Manager ' + latest + ' 업데이트')
+        self.manual_shelf = False
+        items = {p['id']: p for p in (self.manifest or {}).get(self.section, [])}
         for key, record in state['packages'].items():
-            items.setdefault(key, record['versions'][record['active_version']])
+            active = record['versions'][record['active_version']]
+            if (active.get('kind') == 'extension') == (self.section == 'extensions'):
+                items.setdefault(key, active)
         self.rows = []
         content = QtGui.QWidget()
         content.setObjectName('list')
@@ -278,23 +311,31 @@ class ManagerWindow:
             key = p['id']
             record = state['packages'].get(key)
             update = bool(record and is_newer_version(p['version'], record['active_version']))
-            if self.filter == 'installed' and not record:
+            manual = False
+            reason = compatibility(p)
+            if p.get('kind') == 'extension' and not record:
+                try:
+                    self.manual_shelf = manual = self.store.manual_shelf()
+                except (OSError, ManagerError) as exc:
+                    reason = self.errors[key] = str(exc)
+            if self.filter == 'installed' and not (record or manual):
                 continue
             if self.filter == 'updates' and not update:
                 continue
             self.rows.append(p)
-            reason = compatibility(p)
             pinned = bool(record and record['pinned'])
             enabled = not reason and not pinned and (not record or update)
             if enabled:
                 selectable.add(key)
             status = '업데이트 가능' if update else ('설치됨' if record else '미설치')
+            if manual:
+                status = '개별 설치됨'
             if pinned:
                 status = '버전 고정'
             if reason:
                 status = '의존성 필요' if reason.startswith('필요 라이브러리') else '호환 불가'
             if key in self.errors:
-                status = '설치 실패'
+                status = '확인 필요'
             row = QtGui.QWidget()
             row.setObjectName('row')
             row.setMinimumHeight(78)
@@ -331,7 +372,7 @@ class ManagerWindow:
             rows.addWidget(row)
         self.checked.intersection_update(selectable)
         if not self.rows:
-            empty = label('업데이트할 항목이 없습니다.' if self.filter == 'updates' else ('설치된 스크립트가 없습니다.' if self.filter == 'installed' else '목록을 불러오면 스크립트가 표시됩니다.'), 'muted')
+            empty = label('업데이트할 항목이 없습니다.' if self.filter == 'updates' else ('설치된 항목이 없습니다.' if self.filter == 'installed' else '표시할 항목이 없습니다.'), 'muted')
             empty.setContentsMargins(4, 32, 4, 32)
             rows.addWidget(empty)
         rows.addStretch()
@@ -373,6 +414,8 @@ class ManagerWindow:
         description.setWordWrap(True)
         layout.addWidget(description)
         layout.addWidget(label('배포 버전  ' + p['version'] + ('    설치 버전  ' + record['active_version'] if record else ''), 'muted'))
+        if p.get('kind') == 'extension':
+            layout.addWidget(label('변경 사항은 FontLab을 재시작하면 적용됩니다.', 'muted'))
         if p.get('requirements'):
             layout.addWidget(label('필요 라이브러리  ' + ', '.join(p['requirements']), 'muted'))
         message = self.errors.get(key) or compatibility(p)
@@ -413,10 +456,24 @@ class ManagerWindow:
             return
         state = self.store.read_state()
         ready = []
+        convert = False
         self.errors.clear()
         for p in packages:
             reason = compatibility(p)
             record = state['packages'].get(p['id'])
+            if p.get('kind') == 'extension' and not record:
+                try:
+                    if self.store.manual_shelf():
+                        convert = QtGui.QMessageBox.question(
+                            self.dialog, 'Script Shelf 관리 전환',
+                            '기존 FL8 시작 등록을 MW Manager로 전환할까요?\n'
+                            '기존 모듈 파일과 패널 설정은 유지됩니다. 제거하면 자동 실행이 해제됩니다.',
+                            QtGui.QMessageBox.Yes | QtGui.QMessageBox.No) == QtGui.QMessageBox.Yes
+                        if not convert:
+                            return
+                except (OSError, ManagerError) as exc:
+                    self.status.setText(str(exc))
+                    return
             if record and record['pinned'] and record['active_version'] != p['version']:
                 reason = '버전 고정을 먼저 해제하세요.'
             if reason:
@@ -430,7 +487,7 @@ class ManagerWindow:
                     raise Cancelled('작업을 취소했습니다')
                 self.events.put(('progress', p['name'] + ' 설치 중…'))
                 try:
-                    self.store.install(p)
+                    self.store.install(p, convert=convert and p.get('kind') == 'extension')
                 except Cancelled:
                     raise
                 except Exception as exc:
@@ -440,23 +497,31 @@ class ManagerWindow:
             self.errors.update(errors)
             self.checked.difference_update(p['id'] for p in ready if p['id'] not in errors)
             self.render()
-            refreshed = refresh_scripts()
+            refreshed = any(p.get('kind') != 'extension' for p in ready) and refresh_scripts()
+            if any(p.get('kind') == 'extension' and p['id'] not in errors for p in ready):
+                self.status.setText('확장 기능을 적용하려면 FontLab을 재시작하세요.' +
+                                    (' 일부 항목의 설치에 실패했습니다.' if errors else ''))
+                return
             self.status.setText('설치하지 못한 항목의 상세 정보를 확인하세요.' if self.errors else
                                 ('설치했습니다. Scripts 메뉴에서 실행할 수 있습니다.' if refreshed else '설치했습니다. 메뉴 반영을 위해 FontLab을 재시작하세요.'))
-        self.status.setText('%d개 스크립트 설치를 준비합니다.' % len(ready))
+        self.status.setText('%d개 항목 설치를 준비합니다.' % len(ready))
         self.start(job, done)
 
     def install_selected(self):
         self.install_many(self.selected())
 
+    def extension_changed(self, result):
+        self.render()
+        self.status.setText('변경 사항을 적용하려면 FontLab을 재시작하세요.')
+
     def remove_selected(self, key, name):
-        if QtGui.QMessageBox.question(self.detail_dialog, '스크립트 제거', name + '을 제거할까요?', QtGui.QMessageBox.Yes | QtGui.QMessageBox.No) == QtGui.QMessageBox.Yes:
+        if QtGui.QMessageBox.question(self.detail_dialog, '제거', name + '을 제거할까요?', QtGui.QMessageBox.Yes | QtGui.QMessageBox.No) == QtGui.QMessageBox.Yes:
             self.close_detail()
-            self.start(lambda: self.store.remove(key))
+            self.start(lambda: self.store.remove(key), self.extension_changed if self.section == 'extensions' else None)
 
     def rollback_selected(self, key):
         self.close_detail()
-        self.start(lambda: self.store.rollback(key))
+        self.start(lambda: self.store.rollback(key), self.extension_changed if self.section == 'extensions' else None)
 
     def show_settings(self):
         dialog, layout = self.detail_shell('매니저 설정')
@@ -467,15 +532,21 @@ class ManagerWindow:
         dialog.show()
 
     def install_manager(self):
-        if not self.manifest:
+        if not self.manifest or self.offline:
             self.status.setText('먼저 온라인 목록을 확인하세요.')
             return
         def done(result):
             refreshed = refresh_scripts()
             self.bootstrap = False
             self.render()
-            self.status.setText('매니저를 설치했습니다.' + ('' if refreshed else ' 메뉴 반영을 위해 FontLab을 재시작하세요.') +
-                                (' 새 버전은 FontLab 재시작 후 적용됩니다.' if self.manifest['manager']['version'] != RUNTIME_VERSION else ''))
+            version = self.manifest['manager']['version']
+            message = 'MW Manager ' + version + ' 설치 완료'
+            if not refreshed or version != RUNTIME_VERSION:
+                message += ' · FontLab을 재시작하면 적용됩니다.'
+            self.status.setText(message)
+        if is_newer_version(RUNTIME_VERSION, self.manifest['manager']['version']):
+            self.status.setText('배포 목록이 설치기보다 이전 버전입니다. 잠시 후 새로고침하세요.')
+            return
         self.status.setText('매니저를 설치하고 있습니다.')
         self.start(lambda: self.store.install(self.manifest['manager'], manager=True, repair=True), done)
 

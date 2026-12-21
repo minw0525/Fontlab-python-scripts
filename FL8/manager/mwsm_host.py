@@ -98,7 +98,11 @@ def run_package(user_data, package_id):
     try:
         sys.dont_write_bytecode = True
         sys.path.insert(0, str(base))
-        result = runpy.run_path(str(safe_path(base, p['entrypoint'])), run_name='__main__')
+        extension = p.get('kind') == 'extension'
+        result = runpy.run_path(str(safe_path(base, p['entrypoint'])),
+                                run_name='fl8_script_shelf' if extension else '__main__')
+        if extension:
+            result['install']()
         _sessions[package_id] = (p['version'], result)
         return result
     finally:
