@@ -8,12 +8,12 @@ def _start_vertical_metrics():
     import fontlab as fl
     prefs = fl.flPreferences()
     folder = Path(prefs.dataPath or prefs.dataPathDefault) / 'Vertical Metrics'
-    if not (folder / 'fl9_vertical_export.py').is_file():
+    if not (folder / 'fl9_vertical.py').is_file():
         return
     sys.path.insert(0, str(folder))
     try:
-        import fl9_vertical_export
-        fl9_vertical_export.install_auto_import()
+        import fl9_vertical
+        fl9_vertical.install()
     finally:
         sys.path.pop(0)
 _start_vertical_metrics()
@@ -69,7 +69,7 @@ def install_vertical_metrics():
     for dest, payload in changes.items():
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(payload)
-    print('Vertical Metrics · FL9을 재실행하면 vmtx 자동 적용이 시작됩니다.')
+    print('FL9 재시작 후 Window → Panels → Custom Panels → Vertical Metrics')
     print('새 후처리 설정 → Vertical Metrics/export.py')
     print('기존 postprocess(data)에 추가 → import fl9_vertical_export; fl9_vertical_export.postprocess(data)')
 

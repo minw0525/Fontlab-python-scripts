@@ -1,5 +1,5 @@
 #FLM: Vertical Metrics
-"""Load the vertical spacing panel only when requested."""
+"""Open the Vertical Metrics panel from the Script menu."""
 def show_vertical_metrics():
     import sys
     from pathlib import Path

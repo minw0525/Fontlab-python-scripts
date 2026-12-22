@@ -16,7 +16,7 @@
 | [Glyph Flag Dots](Extensions/Glyph%20Flag%20Dots/) | View → Show Glyph Flag Dots | 편집 창에서 글리프별 플래그 색상을 표시합니다. |
 | [Full Panel Tabs](Extensions/Full%20Panel%20Tabs/) | 세로 패널 탭에 자동 적용 | 탭 제목에 맞춰 길이를 조절합니다. |
 | [Versions](Extensions/Versions/) | Window → Panels → Custom Panels → Versions | 저장한 VFC의 이력을 로컬 Git에 기록하고 이전 윤곽을 비교합니다. `/usr/bin/git`이 필요합니다. |
-| [Vertical Metrics](Extensions/Vertical%20Metrics/) | Script → Vertical Metrics | 세로 글줄에서 여백을 조절하고 `vert`·`vrt2`를 빌드합니다. [후처리 연결](Extensions/Vertical%20Metrics/#후처리-연결)로 세로쓰기 폰트 사본을 출력합니다. |
+| [Vertical Metrics](Extensions/Vertical%20Metrics/) | Window → Panels → Custom Panels → Vertical Metrics | 세로 글줄에서 여백을 조절하고 `vert`·`vrt2`를 빌드합니다. [후처리 연결](Extensions/Vertical%20Metrics/#후처리-연결)로 세로쓰기 폰트 사본을 출력합니다. |
 
 **업데이트**할 때는 새 폴더의 설치기를 다시 실행한 후 FontLab을 재시작합니다.
 
