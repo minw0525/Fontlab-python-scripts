@@ -1,0 +1,4 @@
+__pycache__/
+*.pyc
+*.vfpyc
+.DS_Store

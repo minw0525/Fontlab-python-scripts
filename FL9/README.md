@@ -6,7 +6,7 @@
 
 [Extensions](Extensions/)에서 원하는 기능의 폴더를 열고 이름이 `Install`로 시작하는 `.vfpy` 파일을 **FontLab 9에서 한 번 실행**합니다. 설치기와 같은 폴더에 있는 `.py` 파일들이 필요합니다. 여러 버전의 FontLab을 사용한다면 Finder의 **다음으로 열기 → FontLab 9**를 선택합니다.
 
-기존 `initScript.py`가 있다면 설치 전 사본을 보관하세요. 설치기는 모듈을 기본 데이터 폴더의 `python/<Python 버전>/site-packages`에 복사하고, 사용자 데이터 폴더의 `initScript.py`에 시작 코드를 추가합니다. 작업을 저장하고 FontLab을 완전히 종료한 뒤 다시 열면 자동으로 등록됩니다. 여섯 기능 모두 TypeRig 없이 사용할 수 있습니다.
+기존 `initScript.py`가 있다면 설치 전 사본을 보관하세요. 설치기는 사용자 데이터 폴더의 `initScript.py`에 시작 코드를 추가합니다. Vertical Metrics는 사용자 데이터 폴더의 `Vertical Metrics/`에 모듈을 설치합니다. 나머지 확장 기능은 기본 데이터 폴더의 `python/<Python 버전>/site-packages`를 사용합니다. 작업을 저장하고 FontLab을 완전히 종료한 뒤 다시 열면 자동으로 등록됩니다. 모든 확장 기능을 TypeRig 없이 사용할 수 있습니다.
 
 | 기능 | 사용 위치 | 용도 |
 | --- | --- | --- |
@@ -16,6 +16,7 @@
 | [Glyph Flag Dots](Extensions/Glyph%20Flag%20Dots/) | View → Show Glyph Flag Dots | 편집 창에서 글리프별 플래그 색상을 표시합니다. |
 | [Full Panel Tabs](Extensions/Full%20Panel%20Tabs/) | 세로 패널 탭에 자동 적용 | 탭 제목에 맞춰 길이를 조절합니다. |
 | [Versions](Extensions/Versions/) | Window → Panels → Custom Panels → Versions | 저장한 VFC의 이력을 로컬 Git에 기록하고 이전 윤곽을 비교합니다. `/usr/bin/git`이 필요합니다. |
+| [Vertical Metrics](Extensions/Vertical%20Metrics/) | Script → Vertical Metrics | 세로 글줄에서 여백을 조절하고 `vert`·`vrt2`를 빌드합니다. [후처리 연결](Extensions/Vertical%20Metrics/#후처리-연결)로 세로쓰기 폰트 사본을 출력합니다. |
 
 **업데이트**할 때는 새 폴더의 설치기를 다시 실행한 후 FontLab을 재시작합니다.
 

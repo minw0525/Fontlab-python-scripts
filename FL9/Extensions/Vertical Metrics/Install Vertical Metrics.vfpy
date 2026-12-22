@@ -1,0 +1,77 @@
+#FLM: Install Vertical Metrics
+"""Install the panel, automatic vmtx import and private export hook."""
+
+STARTUP = b'''# BEGIN Vertical Metrics
+def _start_vertical_metrics():
+    import sys
+    from pathlib import Path
+    import fontlab as fl
+    prefs = fl.flPreferences()
+    folder = Path(prefs.dataPath or prefs.dataPathDefault) / 'Vertical Metrics'
+    if not (folder / 'fl9_vertical_export.py').is_file():
+        return
+    sys.path.insert(0, str(folder))
+    try:
+        import fl9_vertical_export
+        fl9_vertical_export.install_auto_import()
+    finally:
+        sys.path.pop(0)
+_start_vertical_metrics()
+del _start_vertical_metrics
+# END Vertical Metrics
+'''
+
+
+def install_vertical_metrics():
+    from pathlib import Path
+    from tempfile import mkdtemp
+    import fontlab as fl
+
+    prefs = fl.flPreferences()
+    data = Path(prefs.dataPath or prefs.dataPathDefault)
+    src = Path(__file__).resolve().parent
+    folder = data / 'Vertical Metrics'
+    files = {folder / name: src / name for name in
+             ('export.py', 'fl9_vertical_export.py', 'fl9_vertical_layout.py', 'fl9_vertical.py')}
+    launcher = 'Vertical Metrics.vfpy'
+    files[data / 'Scripts' / launcher] = src / launcher
+    changes = {}
+    for dest, source in files.items():
+        payload = source.read_bytes()
+        compile(payload, str(source), 'exec')
+        if dest.exists() and dest.read_bytes() == payload:
+            continue
+        if dest.is_symlink() or dest.parent.is_symlink():
+            raise ValueError(f'링크된 설치본입니다. 링크 원본을 업데이트하세요. {dest}')
+        changes[dest] = payload
+
+    init = data / 'initScript.py'
+    old = init.read_bytes() if init.exists() else b''
+    begin, end = b'# BEGIN Vertical Metrics', b'# END Vertical Metrics'
+    if begin in old or end in old:
+        if old.count(begin) != 1 or old.count(end) != 1 or old.index(begin) > old.index(end):
+            raise ValueError('initScript.py의 Vertical Metrics 블록을 확인하세요.')
+        payload = old[:old.index(begin)] + STARTUP.rstrip() + old.split(end, 1)[1]
+    else:
+        payload = old + (b'\n' if old and not old.endswith(b'\n') else b'') + STARTUP
+    if payload != old:
+        if init.is_symlink():
+            raise ValueError(f'링크된 시작 스크립트입니다. {init}')
+        compile(payload, str(init), 'exec')
+        changes[init] = payload
+
+    existing = [path for path in changes if path.exists()]
+    if existing:
+        backup = Path(mkdtemp(prefix='Vertical-Metrics-backup-', dir=data))
+        for path in existing:
+            (backup / path.name).write_bytes(path.read_bytes())
+        print('Vertical Metrics backup', backup)
+    for dest, payload in changes.items():
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(payload)
+    print('Vertical Metrics · FL9을 재실행하면 vmtx 자동 적용이 시작됩니다.')
+    print('새 후처리 설정 → Vertical Metrics/export.py')
+    print('기존 postprocess(data)에 추가 → import fl9_vertical_export; fl9_vertical_export.postprocess(data)')
+
+
+install_vertical_metrics()
