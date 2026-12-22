@@ -1,4 +1,5 @@
-"""Open once in FontLab 9.1 to register the Versions dock and launcher."""
+"""Open once in FontLab 9.1 to register Versions in Custom Panels."""
+from hashlib import sha256
 from pathlib import Path
 import importlib.util
 import sys
@@ -20,7 +21,7 @@ def install_versions():
         b"    import fl9_versions\n    fl9_versions.install()\n"
         b"# END Versions\n"
     )
-    startup = hook.read_bytes() if hook.exists() else b''
+    original = startup = hook.read_bytes() if hook.exists() else b''
     addition = (b'\n' if startup and not startup.endswith(b'\n') else b'') + block
     if block not in startup.replace(b'\r\n', b'\n'):
         startup += addition
@@ -32,20 +33,28 @@ def install_versions():
         files[name] = source.read_bytes()
         compile(files[name], str(source), 'exec')
 
+    if startup != original and hook.is_symlink():
+        raise ValueError('Check linked initScript.py before updating.')
+
+    # Only retire the published launcher and its cache. Preserve user scripts.
     launcher = hook.parent / 'Scripts/Versions.vfpy'
-    payload = Path(__file__).resolve().with_name(launcher.name).read_bytes()
-    compile(payload, str(launcher), 'exec')
-    if launcher.exists() and launcher.read_bytes() != payload:
-        raise ValueError(f'Another script already uses {launcher}')
-    changed = {p: data for p, data in [(launcher, payload), (hook, startup)]
-               if not p.exists() or p.read_bytes() != data}
-    if any(p.is_symlink() for p in changed):
-        raise ValueError('Check linked launcher or initScript.py before updating.')
-    existing = [p for p in changed if p.exists()]
-    if existing:
+    retired = []
+    if launcher.is_file():
+        payload = launcher.read_bytes().replace(b'\r\n', b'\n')
+        if sha256(payload).hexdigest() == 'e562bf195d9e3bf7c4a9551df9dbad91c418b0f3bec0c8ddbde839d26d3936ec':
+            retired.append(launcher)
+    elif launcher.is_symlink() and launcher.resolve() == Path(__file__).resolve().with_name(launcher.name):
+        retired.append(launcher)
+    cache = launcher.with_suffix('.vfpyc')
+    if retired and cache.is_file():
+        retired.append(cache)
+    if retired or (startup != original and hook.exists()):
         backup = Path(tempfile.mkdtemp(prefix='FL9-Tools-backup-', dir=hook.parent))
-        for p in existing:
-            (backup / p.name).write_bytes(p.read_bytes())
+        if startup != original and hook.exists():
+            (backup / hook.name).write_bytes(original)
+        for path in retired:
+            if path.exists():
+                (backup / path.name).write_bytes(path.read_bytes())
         print('Versions backup:', backup)
 
     previous = getattr(sys.modules.get('fl9_versions'), '_window', None)
@@ -61,11 +70,13 @@ def install_versions():
         spec.loader.exec_module(module)
         sys.modules[name] = module
     sys.modules['fl9_versions'].install(show=True, previous=previous)
-    for path, data in changed.items():
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as stream:
-            stream.write(data)
-        Path(stream.name).replace(path)
+    if startup != original:
+        hook.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(dir=hook.parent, delete=False) as stream:
+            stream.write(startup)
+        Path(stream.name).replace(hook)
+    for path in retired:
+        path.unlink()
 
 
 install_versions()

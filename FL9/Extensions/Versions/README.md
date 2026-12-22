@@ -2,11 +2,14 @@
 
 현재 열린 VFC의 편집 상태를 로컬 Git에 기록한다. 이력에서 과거 버전을 골라 현재 글립 뒤에 옅은 분홍색 선으로 겹치거나, 선택한 마스터의 백업 레이어로 가져올 수 있다. 원본 VFC 저장은 ⌘S로 별도로 한다.
 
-## 패널 열기
+## 설치 및 패널 열기
 
-![Versions 메뉴 아이콘](examples/versions.png) **Window → Panels → Custom Panels → Versions**를 열고 제목 탭을 원하는 패널 옆으로 끌어 도킹한다. **Script → Versions**도 같은 패널을 연다.
+1. `Versions` 폴더를 통째로 받은 뒤 [Install Versions.vfpy](Install%20Versions.vfpy)를 FontLab 9.1에서 한 번 실행한다.
+2. ![Versions 메뉴 아이콘](examples/versions.png) **Window → Panels → Custom Panels → Versions**에서 패널을 연다. 제목 탭을 원하는 패널 옆으로 끌어 도킹한다.
 
-다른 환경에 설치하거나 코드를 갱신할 때는 `Versions` 폴더를 통째로 받은 뒤 [Install Versions.vfpy](Install%20Versions.vfpy)를 FontLab 9.1로 한 번 연다. [Versions.vfpy](Versions.vfpy)를 Scripts에 설치하고 같은 폴더의 `fl9_versions*.py` 다섯 파일을 FontLab의 Python site-packages에 복사한다. 기존 `initScript.py`의 등록 블록은 재사용한다. 메뉴가 갱신되지 않으면 Script → Refresh Scripts를 실행한다.
+설치기는 `fl9_versions*.py` 파일 5개를 FontLab의 Python `site-packages`에 복사한다. 이후 FontLab을 시작할 때마다 `initScript.py`에서 패널을 자동 등록한다.
+
+**업데이트**할 때는 새 설치기를 한 번 실행한다. 이전 버전의 Script 메뉴 실행 파일과 캐시는 사용자 데이터 폴더의 `FL9-Tools-backup-…`에 백업한 뒤 제거한다. 직접 수정한 스크립트는 그대로 둔다. 이전 메뉴가 남아 있으면 **Script → Refresh Scripts**를 실행한다.
 
 ## 전체 개괄
 
