@@ -540,7 +540,6 @@ class Panel:
         box.setContentsMargins(9, 8, 9, 16)
         box.setSpacing(4)
         self.text = QtGui.QLineEdit()
-        self.text.setPlaceholderText('글립 창 문장 입력 후 Return')
         self.text.setToolTip('Return으로 현재 글립 창의 문장을 교체합니다.')
         self.text.returnPressed.connect(self.set_text)
         text_row = QtGui.QHBoxLayout()
@@ -606,7 +605,9 @@ class Panel:
         line.setObjectName('separator')
         line.setFixedHeight(1)
         box.addWidget(line)
-        header = QtGui.QHBoxLayout()
+        self.header = QtGui.QWidget()
+        header = QtGui.QHBoxLayout(self.header)
+        header.setContentsMargins(0, 0, 0, 0)
         header.setSpacing(2)
         self.fold = QtGui.QToolButton()
         self.fold.setText('▾')
@@ -634,7 +635,7 @@ class Panel:
             button.clicked.connect(lambda *_, n=direction: self.move(n))
             header.addWidget(button)
             self.arrows.append(button)
-        box.addLayout(header)
+        box.addWidget(self.header)
         self.controls = QtGui.QWidget()
         box.addWidget(self.controls)
         grid = QtGui.QGridLayout(self.controls)
@@ -881,6 +882,7 @@ class Panel:
             self.note.clear()
         self.selection_mode(names)
         self.key, self.signature = key, None
+        self.header.show()
         self.body.setEnabled(True)
         self.text.setEnabled(True)
         codes = (package.fgPackage[name].unicode for name in names)
@@ -948,31 +950,29 @@ class Panel:
             self.font_stamp = None
         if self.selected:
             self.selection_mode(())
-        if not ctx:
+        if ctx:
+            canvas, block, info = ctx
+            placements = block.getAllGlyphs() or []
+            pos = active_index(placements, info)
+        if not ctx or pos is None:
             if not self.key and not self.body.enabled:
                 return
             self.detach()
             self.key = self.signature = None
-            self.title.setText('세로쓰기')
-            self.note.setText('폰트 창에서 글립을 선택하거나 편집창을 열어 주세요.')
+            self.header.hide()
+            self.title.clear()
+            self.note.clear()
             self.proof.clear()
             self.text.clear()
             self.guide_edit.clear()
             for field in self.edits:
+                field.setPlaceholderText('')
                 field.clear()
             self.body.setEnabled(False)
             return
-        canvas, block, info = ctx
         key = identity(ctx)
         layer, package = info.activeLayer, info.glyph.package
         values = spacing(package, layer)
-        placements = block.getAllGlyphs() or []
-        pos = active_index(placements, info)
-        if pos is None:
-            self.detach()
-            self.key = self.signature = None
-            self.body.setEnabled(False)
-            return
         solo = self.solo.get(canvas.id)
         if solo and (len(placements) != 1 or info.glyph.name != solo.outputs[solo.index]):
             self.solo.pop(canvas.id)
@@ -1020,6 +1020,7 @@ class Panel:
         if signature == self.signature and not force:
             return
         self.proof.drag = None
+        self.header.show()
         self.body.setEnabled(True)
         if self.token and (self.token[0] != canvas.id or not solo):
             self.detach()
