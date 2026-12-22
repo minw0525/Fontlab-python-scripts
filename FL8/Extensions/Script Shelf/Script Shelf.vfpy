@@ -7,7 +7,7 @@ import tokenize
 from PythonQt import QtCore, QtGui
 import fontlab
 
-app_version = "1.0.0"
+app_version = "1.0.1"
 TITLE = "Script Shelf"
 PANEL_ID = 0x534846
 SETTINGS = "ScriptShelf/slots"
@@ -549,18 +549,60 @@ def panel_groups():
                     yield group
 
 
+def ensure_menu(main):
+    custom = main.findChild("QMenu", "menuCustomPanels")
+    if custom is None:
+        return False
+    sys._mw_fl8_show_shelf = show_shelf
+    if main.findChild("QAction", "actionMWScriptShelf") is not None:
+        return True
+
+    # FL8 clears and hides Custom Panels when the Panels menu opens.
+    action = QtGui.QAction(TITLE, main)
+    action.setObjectName("actionMWScriptShelf")
+    action.triggered.connect(lambda *_: sys._mw_fl8_show_shelf())
+
+    def sync_menu():
+        if action not in custom.actions():
+            custom.addAction(action)
+        custom.menuAction().setVisible(True)
+        custom.menuAction().setEnabled(True)
+
+    custom.parent().aboutToShow.connect(sync_menu)
+    custom.aboutToShow.connect(sync_menu)
+    sync_menu()
+    return True
+
+
+def schedule_restore(retries):
+    # A manual open or a newer install supersedes any pending callback.
+    def restore():
+        if sys._mw_fl8_restore is restore:
+            show_shelf(retries)
+
+    sys._mw_fl8_restore = restore
+    QtCore.QTimer.singleShot(300, restore)
+
+
 def show_shelf(retries=0):
+    main = fontlab.MainWindow()
+    if main is None:
+        # Do not spend the dock retry budget waiting for the main window.
+        if retries:
+            schedule_restore(retries)
+        return
+    sys._mw_fl8_restore = None
+    if not ensure_menu(main) and retries:
+        schedule_restore(retries - 1)
+        return
     shelf = getattr(sys, "_mw_fl8_shelf", None)
     if shelf and shelf.panel and shelf.panel.isVisible():
         shelf.panel.window().raise_()
         return
-    main = fontlab.MainWindow()
     anchor = QtCore.QSettings().value("ScriptShelf/dock", "")
     group = next((g for g in panel_groups() if anchor and anchor in panel_names(g)), None)
-    if retries and (not main or (anchor and not group)):
-        QtCore.QTimer.singleShot(300, lambda: show_shelf(retries - 1))
-        return
-    if not main:
+    if retries and anchor and not group:
+        schedule_restore(retries - 1)
         return
     if not shelf or not shelf.panel:
         # Keep Python callbacks alive between runs of the .vfpy.
@@ -570,7 +612,7 @@ def show_shelf(retries=0):
 
 
 def install():
-    QtCore.QTimer.singleShot(300, lambda: show_shelf(10))
+    schedule_restore(30)
 
 
 if __name__ != "fl8_script_shelf":

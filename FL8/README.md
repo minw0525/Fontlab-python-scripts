@@ -27,7 +27,7 @@
 <img src="../Documentation/images/FL8/script-shelf.png" alt="FontLab 8의 Classes 패널 아래에 스크립트 버튼 세 개를 등록한 Script Shelf" width="400">
 
 1. MW Manager의 **Extensions** 탭에서 **Script Shelf**를 선택하고 **선택한 1개 설치**를 누릅니다.
-2. FontLab 8을 재시작합니다.
+2. FontLab 8을 재시작합니다. 닫은 패널은 **Window → Panels → Custom Panels → Script Shelf**에서 다시 열 수 있습니다.
 3. 패널의 **+** 버튼을 눌러 `.py` 또는 `.vfpy` 파일을 선택하거나, 파일을 **+** 버튼 위로 드래그합니다.
 
 버튼을 드래그해 순서를 바꾸고, 우클릭해 이름과 연결 파일을 변경하거나 버튼을 삭제합니다. 패널 제목을 드래그하면 도크에 붙이거나 별도 창으로 띄울 수 있습니다.
