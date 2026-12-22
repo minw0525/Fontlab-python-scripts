@@ -4,6 +4,8 @@
 
 <img src="panel.png" width="316" alt="세로쓰기 세 줄을 미리 보고 기준선 X를 720으로 설정한 Vertical Metrics 패널"> <img src="vertical.png" width="314" alt="세로로 배열한 글자 사이에서 로의 윤곽과 위아래 경계를 편집하는 화면">
 
+화면 예시에는 [Pretendard](https://github.com/orioncactus/pretendard) Regular의 세로 메트릭을 조정한 시험용 폰트를 사용했습니다.
+
 [설치](#설치) · [세로 편집](#세로-편집) · [여러 글립 편집](#여러-글립-편집) · [세로 대체자와 피처](#세로-대체자와-피처) · [자동 출력](#자동-출력)
 
 ## 설치
@@ -13,9 +15,9 @@ macOS FontLab 9.1.9829와 내장 Python 3.11에서 확인했습니다. TypeRig�
 1. [저장소 ZIP](https://github.com/minw0525/Fontlab-python-scripts/archive/refs/heads/main.zip)을 풀고 **FL9 → Extensions → Vertical Metrics** 폴더를 엽니다.
 2. 폴더 안의 파일을 함께 둔 상태로 **Install Vertical Metrics.vfpy**를 FontLab 9에서 실행합니다.
 3. 작업을 저장하고 FontLab을 완전히 종료한 뒤 다시 엽니다. 시작할 때 패널이 자동으로 등록됩니다.
-4. **Window → Panels → Custom Panels → Vertical Metrics**에서 패널을 엽니다. **Script → Vertical Metrics**로도 같은 패널을 열 수 있습니다.
+4. **Window → Panels → Custom Panels → Vertical Metrics**에서 패널을 엽니다.
 
-이전에 설치했다면 새 설치기를 한 번 실행하고 FontLab을 다시 시작하세요. 설치기가 기존 시작 코드를 갱신합니다.
+이전에 설치했다면 새 설치기를 한 번 실행하고 FontLab을 다시 시작하세요. 설치기는 기존 시작 코드를 갱신하고 이전 버전의 Script 메뉴 실행 파일과 캐시를 백업 폴더로 옮깁니다. 직접 수정한 실행 파일은 그대로 둡니다.
 
 미리보기, 편집, 세로 메트릭 가져오기, 피처 빌드는 여기까지 설치하면 됩니다. 내보낼 때 `-vertical` 사본도 만들려면 [후처리 연결](#후처리-연결)을 한 번 설정하세요.
 
@@ -158,6 +160,6 @@ import fl9_vertical_export; fl9_vertical_export.postprocess(data)
 | 기준선 X | Master Lib의 `com.Minwoo.VerticalMetrics.verticalGuideX` |
 | 사본 출력 수동 해제 | Font Lib의 `com.Minwoo.VerticalMetrics.exportDisabled` |
 
-설치기는 FL9 사용자 데이터 폴더에 `Scripts/Vertical Metrics.vfpy`와 `Vertical Metrics/` 아래의 Python 파일 4개를 설치합니다. 패널 등록과 세로 메트릭 자동 가져오기를 위해 `initScript.py`의 Vertical Metrics 블록을 추가하거나 갱신합니다. 교체할 기존 파일은 `Vertical-Metrics-backup-…` 폴더에 백업합니다. 링크 방식으로 설치했다면 링크 원본을 갱신한 뒤 설치기를 다시 실행하세요.
+설치기는 FL9 사용자 데이터 폴더의 `Vertical Metrics/`에 Python 파일 4개를 설치합니다. 패널 등록과 세로 메트릭 자동 가져오기를 위해 `initScript.py`의 Vertical Metrics 블록을 추가하거나 갱신합니다. 교체할 기존 파일은 `Vertical-Metrics-backup-…` 폴더에 백업합니다. 링크 방식으로 설치했다면 링크 원본을 갱신한 뒤 설치기를 다시 실행하세요.
 
-제거할 때는 기존 후처리 스크립트에 넣은 한 줄을 삭제하거나 프로필의 후처리 설정을 원래대로 돌려놓습니다. FL9을 닫고 `initScript.py`에서 `# BEGIN Vertical Metrics`부터 `# END Vertical Metrics`까지의 블록만 지웁니다. 사용자 데이터 폴더의 `Scripts/Vertical Metrics.vfpy`와 `Vertical Metrics` 설치 폴더를 삭제합니다. 링크 방식으로 설치했다면 링크만 제거하세요.
+제거할 때는 기존 후처리 스크립트에 넣은 한 줄을 삭제하거나 프로필의 후처리 설정을 원래대로 돌려놓습니다. FL9을 닫고 `initScript.py`에서 `# BEGIN Vertical Metrics`부터 `# END Vertical Metrics`까지의 블록만 지웁니다. 사용자 데이터 폴더의 `Vertical Metrics` 설치 폴더를 삭제합니다. 링크 방식으로 설치했다면 링크만 제거하세요.
