@@ -635,15 +635,15 @@
       "name": "Script Shelf",
       "description": "자주 쓰는 스크립트를 패널에 등록하고 드래그로 순서를 바꿉니다. 패널은 도크에 붙이거나 별도 창으로 띄울 수 있습니다.",
       "entrypoint": "fl8_script_shelf.py",
-      "source_ref": "6f8421fd235d0dd26f34716eb1de49fea8dcdb83",
+      "source_ref": "f791062225bdeca5c604ac2f6aa6caef34005826",
       "files": [
         {
           "source": "FL8/Extensions/Script Shelf/Script Shelf.vfpy",
           "target": "fl8_script_shelf.py",
-          "sha256": "0bb0989b24ce54587eb750ed02328effef922dd2ab7e52f32ee50ac4df84bbf4"
+          "sha256": "5f7a2e6526ead9fa69fa5b2a645673c206369bf2895e46c0655f04eae6374cf4"
         }
       ],
-      "version": "1.0.0"
+      "version": "1.0.1"
     }
   ]
 }
