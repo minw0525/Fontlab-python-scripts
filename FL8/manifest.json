@@ -2,8 +2,8 @@
   "schema_version": 1,
   "repository": "minw0525/Fontlab-python-scripts",
   "manager": {
-    "version": "0.3.1",
-    "source_ref": "1fd35c921b5fbacd27c58bbc637cffc173af34f8",
+    "version": "0.3.3",
+    "source_ref": "885f95faf178bd11873a79cf22d7604c7465c041",
     "files": [
       {
         "source": "FL8/manager/main.py",
@@ -13,17 +13,17 @@
       {
         "source": "FL8/manager/mwsm_core.py",
         "target": "mwsm_core.py",
-        "sha256": "c8b3a54a1a1f1398e2135047987725d3dc2df41b1661f1b0da3c78a78051f466"
+        "sha256": "8a0ef81b1703f29b23e1096f2650dff8a837a4a3f899a20119a7f54a9da80447"
       },
       {
         "source": "FL8/manager/mwsm_host.py",
         "target": "mwsm_host.py",
-        "sha256": "0fd390c95dc2eacdaf398f5eb3e41a67c300170d8afbb920afa03589683a729e"
+        "sha256": "fbd4a757e8f15556ea0333508f652e80cf361503ba507d354802ce78cb55e289"
       },
       {
         "source": "FL8/manager/mwsm_ui.py",
         "target": "mwsm_ui.py",
-        "sha256": "4860edab75365b14fb3b105f436b2d0067f8335f55574d899df571af01fe5866"
+        "sha256": "210cf4de847b1f0c9ca7b7343b30ad7336ed19c7e4e30fc685a1791e49dbde6c"
       }
     ]
   },
@@ -662,15 +662,15 @@
       "name": "Script Shelf",
       "description": "자주 쓰는 스크립트를 패널에 등록하고 드래그로 순서를 바꿉니다. 패널은 도크에 붙이거나 별도 창으로 띄울 수 있습니다.",
       "entrypoint": "fl8_script_shelf.py",
-      "source_ref": "f791062225bdeca5c604ac2f6aa6caef34005826",
+      "source_ref": "885f95faf178bd11873a79cf22d7604c7465c041",
       "files": [
         {
           "source": "FL8/Extensions/Script Shelf/Script Shelf.vfpy",
           "target": "fl8_script_shelf.py",
-          "sha256": "5f7a2e6526ead9fa69fa5b2a645673c206369bf2895e46c0655f04eae6374cf4"
+          "sha256": "abbb9a92d39185b8b0762da0164c7832dddd8f1a491e7548e613c4d91706bf22"
         }
       ],
-      "version": "1.0.1"
+      "version": "1.0.2"
     }
   ]
 }
