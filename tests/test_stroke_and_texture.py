@@ -120,10 +120,12 @@ class DialogTests(unittest.TestCase):
     def test_source_events_only_reload_a_changed_visible_preview(self):
         dialog = object.__new__(lettering.LetteringDialog)
         dialog.visible = True
+        dialog.font_ref = (1, "font")
         dialog.letter = SimpleNamespace(signature=[1, 2, 3])
         dialog.load = Mock()
         signature = Mock(return_value=[1, 2, 3])
-        with patch.dict(dialog.sync_source.__globals__, current=lambda: (), inspect_layer=signature):
+        with patch.dict(dialog.sync_source.__globals__, current=lambda: (),
+                        inspect_layer=signature, font_identity=lambda: dialog.font_ref):
             dialog.sync_source()
             dialog.load.assert_not_called()
             signature.return_value = [1, 2, 4]
@@ -132,3 +134,47 @@ class DialogTests(unittest.TestCase):
             dialog.sync_source()
         dialog.load.assert_called_once_with()
         self.assertEqual(signature.call_count, 2)
+
+
+class PreferenceTests(unittest.TestCase):
+    def test_round_trip_keeps_disabled_group_and_seeds(self):
+        state = lettering.Preferences(
+            effect=lettering.Settings((-100, 1, 2, 3, 4, 5, 6, 100),
+                                      (False, True), (51, 13), True, True),
+            locks=(True, False), nodes=True, overlay=True, mask=True, serial=77)
+        self.assertEqual(lettering.Preferences.decode(state.encode()), state)
+
+    def test_invalid_preferences_use_defaults(self):
+        invalid = lettering.Preferences(effect=lettering.Settings(enabled=(1, False)))
+        for text in (None, '', '{}', 'null', 'malformed', invalid.encode(),
+                     lettering.Preferences(serial=-1).encode()):
+            self.assertEqual(lettering.Preferences.decode(text), lettering.Preferences())
+
+    def test_file_identity_uses_the_full_path(self):
+        a = Path.cwd() / 'A' / 'Sample.vfj'
+        b = Path.cwd() / 'B' / 'Sample.vfj'
+        self.assertNotEqual(lettering.font_key(a), lettering.font_key(b))
+        self.assertEqual(lettering.font_key(a), lettering.font_key(a.parent / '..' / 'A' / a.name))
+        self.assertIsNone(lettering.font_key('Untitled'))
+
+    def test_switch_flushes_pending_edits_before_loading_next_font(self):
+        dialog = object.__new__(lettering.LetteringDialog)
+        dialog.font_ref = (1, 'first')
+        dialog.preference_timer = Mock()
+        dialog.saved_state = lettering.Preferences()
+        edited = lettering.Preferences(nodes=True, serial=20)
+        dialog.preferences = Mock(return_value=edited)
+        dialog.restore = Mock()
+        dialog.locks = (Mock(), Mock())
+        dialog.show_nodes, dialog.overlay, dialog.save_mask = Mock(), Mock(), Mock()
+        dialog.store = Mock()
+        dialog.store.value.return_value = lettering.Preferences(mask=True).encode()
+        dialog.store.status.return_value = 0
+        core = SimpleNamespace(QSettings=SimpleNamespace(NoError=0))
+        with patch.dict(dialog.switch_font.__globals__, QtCore=core):
+            dialog.switch_font((2, 'second'))
+        dialog.store.setValue.assert_called_once_with('first', edited.encode())
+        dialog.store.sync.assert_called_once_with()
+        dialog.store.value.assert_called_once_with('second', '')
+        dialog.save_mask.setChecked.assert_called_once_with(True)
+        self.assertEqual(dialog.font_ref, (2, 'second'))

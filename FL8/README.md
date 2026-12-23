@@ -15,7 +15,7 @@
 ### 필요 환경
 
 - 설치 시 인터넷 연결 필요
-- MW Manager, Script Shelf, Sort Text By Form, Stroke and Texture는 별도 라이브러리 없이 사용 가능
+- MW Manager, Script Shelf, Sort Text By Form, Roughen Glyphs는 별도 라이브러리 없이 사용 가능
 - 그 외 스크립트는 [TypeRig](https://github.com/kateliev/TypeRig) 필요
 
 ## 확장 기능
@@ -60,15 +60,17 @@
 | [Toolbox Utilities](Scripts/Toolbox_Utilities.py) | 노드 복제, 가로·세로 간격 조정, 윤곽 전체 선택, 대칭 원 그리기 |
 | [Projective Transform](Scripts/Projective_Transform.py) | 글리프 윤곽에 원근 변형 적용 |
 | [Jitter Glyphs](Scripts/Jitter_Glyphs.py) | 윤곽의 노드를 무작위로 이동 |
-| [Stroke and Texture](Scripts/Stroke_and_Texture.py) | 현재 글리프의 획 굵기와 테두리 질감을 따로 또는 함께 조절 |
+| [Roughen Glyphs](Scripts/Stroke_and_Texture.py) | 현재 글리프의 획 굵기와 테두리 질감을 따로 또는 함께 조절 |
 | [Wiggle Glyphs](Scripts/Wiggle_Glyphs.py) | 가로·세로 파장과 진폭을 조절해 윤곽을 물결 모양으로 변형 |
 
-#### Stroke and Texture
+#### Roughen Glyphs
 
-<img src="../Documentation/images/FL8/stroke-and-texture.png" alt="원본과 변형 결과의 노드, 시안 여섯 개, 획 굵기와 테두리 질감 조절 패널" width="900">
+<img src="../Documentation/images/FL8/stroke-and-texture.png" alt="Roughen Glyphs의 원본과 변형 결과, 시안 여섯 개, 획 굵기와 질감 설정" width="900">
 
-글리프를 선택하고 **MW: Stroke and Texture**를 실행합니다. **획 굵기**와 **테두리 질감**은 각각 끄거나 켤 수 있습니다. **시드 고정**을 체크하면 **다른 무늬**와 **6개 생성**에서 해당 그룹의 무늬를 유지합니다. 변화를 줄 수 있는 그룹이 없으면 두 버튼은 비활성화됩니다.
+글리프를 선택하고 **MW: Roughen Glyphs**를 실행합니다. **획 굵기**와 **테두리 질감**은 각각 끄거나 켤 수 있습니다. **시드 고정**을 체크하면 **다른 무늬**와 **6개 생성**에서 해당 그룹의 무늬를 유지합니다. 변화를 줄 수 있는 그룹이 없으면 두 버튼은 비활성화됩니다.
 
+- FontLab을 다시 열면 같은 파일 경로의 폰트에 마지막 조절값과 시드, 그룹과 보기 옵션, 윤곽 처리 및 마스크 저장 설정이 복원됩니다. 설정은 이 컴퓨터의 FontLab 환경설정에 저장됩니다. 새 폰트는 처음 저장하기 전까지 현재 세션에서만 설정을 기억합니다.
+- 파일을 Finder 등에서 옮기거나 이름을 바꾸면 새 경로에 기본값을 사용합니다. 기존 바로가기를 위해 스크립트 파일명은 `Stroke_and_Texture.py`로 유지합니다.
 - [시안이 없는 상태](../Documentation/images/FL8/stroke-and-texture-empty.png)에서도 시안 한 줄의 공간을 유지합니다. 시안이 늘어나면 가로로 스크롤합니다.
 - **시안 추가**로 현재 결과를 저장하거나 **6개 생성**으로 새 시안을 만듭니다. 시안을 선택하면 수치와 시드, 그룹의 켜짐 상태, 핸들 접기와 단순화 설정이 복원됩니다. 시드 고정 체크는 그대로 유지됩니다. 값을 바꿔도 기존 시안은 남습니다.
 - **노드 보기**를 켜면 원본과 결과의 노드와 핸들이 표시됩니다. 창 안에서 스페이스바를 누르고 있는 동안만 볼 수도 있습니다. Tab으로 버튼에 이동한 뒤 Enter로 실행합니다. **핸들 접기**는 곡선을 짧은 직선으로 바꾸고 **윤곽 단순화**는 세부 굴곡을 줄여 노드 수를 줄입니다.
@@ -97,7 +99,7 @@
 <details>
 <summary>English · Script reference</summary>
 
-Open `MW_install_FL8.vfpy` in FontLab 8. Select scripts in **MW Manager → Scripts**, then run them from **Scripts → MW Scripts**. All scripts except **Sort Text By Form** and **Stroke and Texture** require [TypeRig](https://github.com/kateliev/TypeRig).
+Open `MW_install_FL8.vfpy` in FontLab 8. Select scripts in **MW Manager → Scripts**, then run them from **Scripts → MW Scripts**. All scripts except **Sort Text By Form** and **Roughen Glyphs** require [TypeRig](https://github.com/kateliev/TypeRig).
 
 | Script | What it does |
 | --- | --- |
@@ -112,7 +114,7 @@ Open `MW_install_FL8.vfpy` in FontLab 8. Select scripts in **MW Manager → Scri
 | Toolbox Utilities | Adds tools for duplicating and spacing nodes, selecting contours and building symmetrical circles. |
 | Projective Transform | Applies a perspective transformation to glyph outlines. |
 | Jitter Glyphs | Moves outline nodes at random. |
-| [Stroke and Texture](Scripts/Stroke_and_Texture.py) | Compare variants, lock stroke and texture seeds separately, and inspect nodes before applying to the active layer. Rebuilding nodes may break master compatibility. |
+| [Roughen Glyphs](Scripts/Stroke_and_Texture.py) | Compare variants, lock stroke and texture seeds separately, and inspect nodes before applying. Settings are stored locally per font path. Rebuilding nodes may break master compatibility. |
 | Wiggle Glyphs | Distorts outlines using adjustable wavelengths and amplitudes. |
 | Expand Component Sources | Opens the unique component sources of the current text in a new tab. |
 | Reset Component Layer | Matches component layer references to the current glyph layer. |

@@ -1,7 +1,10 @@
-#FLM: MW: Stroke and Texture
+#FLM: MW: Roughen Glyphs
 """Current-glyph lettering for FontLab 8. Geometry uses a 2048 em, y down."""
 
+import hashlib
+import json
 import math
+import os
 import sys
 from bisect import bisect_right
 from itertools import accumulate
@@ -11,8 +14,8 @@ import fontlab as fl
 from PythonQt import QtCore, QtGui
 
 
-app_version = '1.1.2'
-TITLE = 'Stroke and Texture'
+app_version = '1.2.0'
+TITLE = 'Roughen Glyphs'
 app_name = f'Minwoo | {TITLE}'
 GROUPS = (
     ('획 굵기', ('굵기', '획 대비', '필압 변화', '획의 휨')),
@@ -20,6 +23,69 @@ GROUPS = (
 )
 DEFAULTS = (5, 75, 72, 55, 40, 57, 55, 48)
 BATCH = 6
+
+
+# Keep the stylesheet local to this dialog and its child widgets.
+STYLE = """
+QDialog, QWidget {
+    background: #202020;
+    color: #ddd;
+    font-size: 15px;
+}
+QLabel, QCheckBox, QSlider { background: transparent; }
+QLabel[heading="true"], QGroupBox { font-weight: 600; }
+QLabel#seed, QLabel#notice { font-size: 13px; color: #c7c9cc; }
+QGroupBox {
+    background: #313233;
+    border: 1px solid #464849;
+    border-radius: 5px;
+    margin-top: 22px;
+    padding: 2px 3px;
+}
+QGroupBox::title {
+    subcontrol-origin: margin;
+    subcontrol-position: top left;
+    spacing: 6px;
+}
+QCheckBox { spacing: 6px; }
+QCheckBox::indicator, QGroupBox::indicator { width: 15px; height: 15px; }
+QPushButton {
+    min-height: 30px;
+    padding: 0 12px;
+    border: 1px solid #5e5e5e;
+    border-radius: 5px;
+}
+QPushButton:hover { background: #393a3c; border-color: #858585; }
+QPushButton:pressed { background: #484a4d; }
+QPushButton#apply { background: #2469c8; border-color: #397ddd; color: white; font-weight: 600; }
+QPushButton#apply:hover { background: #2874dc; }
+QPushButton#apply:pressed { background: #1956ae; }
+QPushButton:disabled, QPushButton#apply:disabled {
+    background: #2a2a2a; color: #888; border-color: #404040;
+}
+QPushButton:focus, QPushButton#apply:focus, QSpinBox:focus { border-color: #85baff; }
+QLabel:disabled, QCheckBox:disabled, QSpinBox:disabled { color: #909194; }
+QSpinBox {
+    min-height: 23px;
+    padding-left: 6px;
+    background: #1a1b1c;
+    border: 1px solid #48494b;
+    border-radius: 3px;
+    selection-background-color: #2469c8;
+}
+QSpinBox QLineEdit { background: transparent; }
+QSlider::groove:horizontal { height: 4px; border-radius: 2px; background: #64676b; }
+QSlider::sub-page:horizontal { background: #91b9ec; border-radius: 2px; }
+QSlider::handle:horizontal {
+    width: 14px; margin: -5px 0; background: #f0f0f0; border-radius: 7px;
+}
+QSlider::handle:horizontal:focus { background: #a5d1ff; }
+QSlider::handle:horizontal:disabled { background: #838485; }
+QSlider::sub-page:horizontal:disabled { background: #64676b; }
+QTableWidget { border: 1px solid #494a4b; background: #292a2b; selection-background-color: #3585fd; }
+QTableWidget::item:selected { background: #3585fd; }
+QFrame#divider { color: #494a4b; background: #494a4b; border: none; }
+"""
 
 
 class Settings(NamedTuple):
@@ -42,6 +108,57 @@ class Settings(NamedTuple):
         seeds = tuple(new_seed if vary else seed
                       for seed, vary in zip(self.seeds, self.variable(locks)))
         return self._replace(seeds=seeds)
+
+
+class Preferences(NamedTuple):
+    effect: Settings = Settings()
+    locks: tuple = (False, False)
+    nodes: bool = False
+    overlay: bool = False
+    mask: bool = False
+    serial: int = 7
+
+    def encode(self):
+        return json.dumps(dict(self._asdict(), effect=self.effect._asdict()))
+
+    @classmethod
+    def decode(cls, text):
+        # Ignore malformed or incompatible entries without writing over them on open.
+        try:
+            data = json.loads(text)
+            effect = data['effect']
+            values = tuple(effect['values'])
+            enabled = tuple(effect['enabled'])
+            seeds = tuple(effect['seeds'])
+            locks = tuple(data['locks'])
+            serial = data['serial']
+            flags = enabled + locks + (effect['collapse'], effect['simplify'],
+                                       data['nodes'], data['overlay'], data['mask'])
+            if (len(values) != len(DEFAULTS) or not len(enabled) == len(seeds) == len(locks) == 2
+                    or any(type(v) is not bool for v in flags)
+                    or any(type(v) is not int or not (-100 if i == 0 else 0) <= v <= 100
+                           for i, v in enumerate(values))
+                    or type(serial) is not int or not 7 <= serial <= 2**31 - 1
+                    or any(type(v) is not int or not 0 <= v <= serial for v in seeds)):
+                return cls()
+            settings = Settings(values, enabled, seeds, effect['collapse'], effect['simplify'])
+            return cls(settings, locks, data['nodes'], data['overlay'], data['mask'], serial)
+        except (KeyError, TypeError, ValueError):
+            return cls()
+
+
+def font_key(path):
+    if not path or not os.path.isabs(path):
+        return None
+    path = os.path.normcase(os.path.realpath(path))
+    return 'Minwoo/RoughenGlyphs/fonts/' + hashlib.sha256(path.encode('utf-8')).hexdigest()
+
+
+def font_identity():
+    package = fl.flWorkspace.instance().currentPackage
+    if package is None or fl.CurrentFont() is None:
+        return None
+    return package.id, font_key(str(package.path or ''))
 
 
 def mix(a, b, t):
@@ -539,10 +656,17 @@ class LetteringDialog(QtGui.QDialog):
     version = app_version
     size_px = 318
 
-    def __init__(self):
+    def __init__(self, store=None):
         super().__init__()
         self.setWindowTitle(f'{app_name} {app_version}')
-        self.setWindowFlags(QtCore.Qt.Tool)
+        self.setWindowFlags(QtCore.Qt.Window | QtCore.Qt.WindowStaysOnTopHint)
+        self.setStyleSheet(STYLE)
+        self.store = QtCore.QSettings() if store is None else store
+        self.font_ref = self.saved_state = None
+        self.unsaved = {}
+        self.preference_timer = QtCore.QTimer(self)
+        self.preference_timer.setSingleShot(True)
+        self.preference_timer.timeout.connect(self.save_preferences)
         self.letter = self.preview = None
         self.seeds = Settings().seeds
         self.serial = 7
@@ -578,9 +702,13 @@ class LetteringDialog(QtGui.QDialog):
         layout.addWidget(self.strip, 1, 0, 1, 2)
         line = QtGui.QFrame()
         line.setFrameShape(QtGui.QFrame.HLine)
-        line.setFrameShadow(QtGui.QFrame.Sunken)
+        line.setObjectName('divider')
+        line.setFixedHeight(1)
         layout.addWidget(line, 2, 0, 1, 2)
         layout.addLayout(self.footer(), 3, 0, 1, 2)
+
+        for option in (self.overlay, self.show_nodes, self.save_mask):
+            option.toggled.connect(self.queue_save)
 
         # Filter only our own widgets. Space in FontLab's editor still pans the canvas.
         for widget in (self,) + self.findChildren('QWidget'):
@@ -590,9 +718,7 @@ class LetteringDialog(QtGui.QDialog):
     @staticmethod
     def title(text):
         label = QtGui.QLabel(text)
-        font = QtGui.QFont(label.font)
-        font.setBold(True)
-        label.setFont(font)
+        label.setProperty('heading', True)
         return label
 
     @staticmethod
@@ -648,13 +774,14 @@ class LetteringDialog(QtGui.QDialog):
 
     def effect_controls(self):
         controls = QtGui.QVBoxLayout()
-        controls.setSpacing(10)
+        controls.setSpacing(8)
         for title, labels in GROUPS:
             box = QtGui.QGroupBox(title)
             box.setCheckable(True)
             box.setChecked(True)
             grid = QtGui.QGridLayout(box)
-            grid.setVerticalSpacing(5)
+            grid.setContentsMargins(10, 6, 10, 6)
+            grid.setVerticalSpacing(4)
             grid.setHorizontalSpacing(10)
             grid.setColumnMinimumWidth(0, 60)
             for row, label in enumerate(labels):
@@ -681,6 +808,7 @@ class LetteringDialog(QtGui.QDialog):
             lock.toggled.connect(self.lock_changed)
             self.locks.append(lock)
             seed = QtGui.QLabel()
+            seed.setObjectName('seed')
             seed.setAlignment(QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter)
             self.seed_labels.append(seed)
             grid.addWidget(lock, 4, 0, 1, 2)
@@ -690,6 +818,7 @@ class LetteringDialog(QtGui.QDialog):
             controls.addWidget(box)
         outline = QtGui.QGroupBox('윤곽 처리')
         options = QtGui.QHBoxLayout(outline)
+        options.setContentsMargins(10, 6, 10, 6)
         self.collapse = QtGui.QCheckBox('핸들 접기')
         self.collapse.setToolTip('곡선을 짧은 직선으로 바꿉니다.')
         self.simplify = QtGui.QCheckBox('윤곽 단순화')
@@ -733,6 +862,7 @@ class LetteringDialog(QtGui.QDialog):
         row.setSpacing(10)
         row.addWidget(self.button('설정 초기화', self.reset))
         self.notice = QtGui.QLabel()
+        self.notice.setObjectName('notice')
         self.notice.setSizePolicy(QtGui.QSizePolicy.Ignored, QtGui.QSizePolicy.Preferred)
         self.notice.setWordWrap(True)
         row.addWidget(self.notice, 1)
@@ -742,9 +872,7 @@ class LetteringDialog(QtGui.QDialog):
         row.addSpacing(8)
         self.close_button = self.button('닫기', self.close)
         self.apply_button = self.button('적용', self.commit)
-        font = QtGui.QFont(self.apply_button.font)
-        font.setBold(True)
-        self.apply_button.setFont(font)
+        self.apply_button.setObjectName('apply')
         for button in (self.close_button, self.apply_button):
             button.setMinimumWidth(78)
             row.addWidget(button)
@@ -758,7 +886,64 @@ class LetteringDialog(QtGui.QDialog):
     def locks_state(self):
         return tuple(lock.isChecked() for lock in self.locks)
 
+    def preferences(self):
+        return Preferences(self.settings(), self.locks_state(), self.show_nodes.isChecked(),
+                           self.overlay.isChecked(), self.save_mask.isChecked(), self.serial)
+
+    def queue_save(self, *_):
+        if self.font_ref is not None:
+            self.preference_timer.start(200)
+
+    def save_preferences(self):
+        self.preference_timer.stop()
+        if self.font_ref is None:
+            return
+        state = self.preferences()
+        if state == self.saved_state:
+            return
+        package_id, key = self.font_ref
+        if key:
+            self.store.setValue(key, state.encode())
+            self.store.sync()
+            if self.store.status() != QtCore.QSettings.NoError:
+                self.message('환경설정을 저장하지 못했습니다. FontLab 설정 폴더의 쓰기 권한을 확인하세요.')
+                return
+        else:
+            self.unsaved[package_id] = state
+        self.saved_state = state
+
+    def switch_font(self, target):
+        if self.font_ref == target:
+            return
+        self.save_preferences()
+        previous = self.font_ref
+        self.font_ref = None
+        if target is None:
+            return
+        package_id, key = target
+        if previous and package_id == previous[0] and key:
+            # First save or Save As. Keep the live settings under the new path.
+            self.font_ref = target
+            self.unsaved.pop(package_id, None)
+            self.saved_state = None
+            self.save_preferences()
+            return
+        if key:
+            state = Preferences.decode(self.store.value(key, ''))
+        else:
+            state = self.unsaved.get(package_id, Preferences())
+        self.serial = state.serial
+        self.restore(state.effect)
+        for lock, checked in zip(self.locks, state.locks):
+            lock.setChecked(checked)
+        self.show_nodes.setChecked(state.nodes)
+        self.overlay.setChecked(state.overlay)
+        self.save_mask.setChecked(state.mask)
+        self.saved_state = state
+        self.font_ref = target
+
     def update_buttons(self):
+        self.queue_save()
         for label, seed in zip(self.seed_labels, self.seeds):
             label.setText('#{}'.format(seed))
         self.count.setText('시안 {}개'.format(len(self.cards)))
@@ -800,6 +985,7 @@ class LetteringDialog(QtGui.QDialog):
         self.strip.setColumnCount(0)
         self.canvas.clear()
         self.before.clear()
+        self.switch_font(font_identity())
         self.before_title.setText('원본')
         self.after_title.setText('미리보기')
         fg = fl.CurrentGlyph()
@@ -940,7 +1126,7 @@ class LetteringDialog(QtGui.QDialog):
         items = fl.flItems.instance().qobject
         for name in ('glyphActivated', 'glyphDeactivated', 'layerActivated', 'glyphsSelectionChanged',
                      'packageActivated', 'signalPackageClosed', 'historyIndexChanged',
-                     'signalUndoRedo'):
+                     'signalUndoRedo', 'signalPackageSaved'):
             signal = getattr(items, name, None)
             if signal is not None:
                 signal.connect(self.queue_sync)
@@ -948,6 +1134,7 @@ class LetteringDialog(QtGui.QDialog):
         self.queue_sync()
 
     def unwatch_source(self):
+        self.save_preferences()
         for signal in self.source_signals:
             signal.disconnect(self.queue_sync)
         self.source_signals.clear()
@@ -963,7 +1150,7 @@ class LetteringDialog(QtGui.QDialog):
     def sync_source(self):
         if not self.visible:
             return
-        if self.letter:
+        if self.letter and self.font_ref == font_identity():
             try:
                 if self.letter.signature == inspect_layer(*current()):
                     return
@@ -1083,17 +1270,23 @@ def show_lettering():
         old.raise_()
         old.activateWindow()
         return
+    if old is not None and hasattr(old, 'save_preferences'):
+        old.save_preferences()
     dialog = LetteringDialog()
     if old is not None:
         if hasattr(old, 'history'):
             dialog.history = old.history
-            dialog.serial = old.serial
             dialog.load()
-            dialog.restore(old.settings())
-            for lock, checked in zip(dialog.locks, old.locks_state()):
-                lock.setChecked(checked)
-            for name in ('overlay', 'show_nodes', 'save_mask'):
-                getattr(dialog, name).setChecked(getattr(old, name).isChecked())
+            # Carry the previous version's session across the first upgrade only.
+            if (old.letter and dialog.font_ref and old.letter.signature[0] == dialog.font_ref[0]
+                    and not hasattr(old, 'font_ref')):
+                dialog.serial = old.serial
+                dialog.restore(old.settings())
+                for lock, checked in zip(dialog.locks, old.locks_state()):
+                    lock.setChecked(checked)
+                for name in ('overlay', 'show_nodes', 'save_mask'):
+                    getattr(dialog, name).setChecked(getattr(old, name).isChecked())
+                dialog.save_preferences()
         elif old.visible and hasattr(old, 'seed'):
             dialog.serial = max(dialog.serial, old.seed)
             dialog.restore(Settings(tuple(s.value for s in old.spins),
