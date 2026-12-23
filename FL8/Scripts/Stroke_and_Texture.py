@@ -14,9 +14,10 @@ import fontlab as fl
 from PythonQt import QtCore, QtGui
 
 
-app_version = '1.2.0'
+app_version = '1.3.0'
 TITLE = 'Roughen Glyphs'
 app_name = f'Minwoo | {TITLE}'
+LIB_KEY = 'com.Minwoo.RoughenGlyphs'
 GROUPS = (
     ('획 굵기', ('굵기', '획 대비', '필압 변화', '획의 휨')),
     ('테두리 질감', ('결 깊이', '결 밀도', '각짐', '코너 반경')),
@@ -118,28 +119,36 @@ class Preferences(NamedTuple):
     mask: bool = False
     serial: int = 7
 
-    def encode(self):
-        return json.dumps(dict(self._asdict(), effect=self.effect._asdict()))
+    def to_lib(self):
+        # FontLab stores these as nested dictionaries and arrays, including booleans.
+        return dict(self._asdict(), effect=self.effect._asdict())
 
     @classmethod
-    def decode(cls, text):
+    def decode(cls, data):
+        # FontLab 8 reads VFJ numbers as floats, including integral slider values.
+        def integer(value):
+            if type(value) is int or (type(value) is float and value.is_integer()):
+                return int(value)
+            raise ValueError('Expected a whole number')
+
         # Ignore malformed or incompatible entries without writing over them on open.
         try:
-            data = json.loads(text)
+            if isinstance(data, str):  # v1.2.0 local settings
+                data = json.loads(data)
             effect = data['effect']
-            values = tuple(effect['values'])
+            values = tuple(map(integer, effect['values']))
             enabled = tuple(effect['enabled'])
-            seeds = tuple(effect['seeds'])
+            seeds = tuple(map(integer, effect['seeds']))
             locks = tuple(data['locks'])
-            serial = data['serial']
+            serial = integer(data['serial'])
             flags = enabled + locks + (effect['collapse'], effect['simplify'],
                                        data['nodes'], data['overlay'], data['mask'])
             if (len(values) != len(DEFAULTS) or not len(enabled) == len(seeds) == len(locks) == 2
                     or any(type(v) is not bool for v in flags)
-                    or any(type(v) is not int or not (-100 if i == 0 else 0) <= v <= 100
+                    or any(not (-100 if i == 0 else 0) <= v <= 100
                            for i, v in enumerate(values))
-                    or type(serial) is not int or not 7 <= serial <= 2**31 - 1
-                    or any(type(v) is not int or not 0 <= v <= serial for v in seeds)):
+                    or not 7 <= serial <= 2**31 - 1
+                    or any(not 0 <= v <= serial for v in seeds)):
                 return cls()
             settings = Settings(values, enabled, seeds, effect['collapse'], effect['simplify'])
             return cls(settings, locks, data['nodes'], data['overlay'], data['mask'], serial)
@@ -147,18 +156,36 @@ class Preferences(NamedTuple):
             return cls()
 
 
-def font_key(path):
+def legacy_font_key(path):
     if not path or not os.path.isabs(path):
         return None
     path = os.path.normcase(os.path.realpath(path))
     return 'Minwoo/RoughenGlyphs/fonts/' + hashlib.sha256(path.encode('utf-8')).hexdigest()
 
 
-def font_identity():
+def active_package():
     package = fl.flWorkspace.instance().currentPackage
     if package is None or fl.CurrentFont() is None:
         return None
-    return package.id, font_key(str(package.path or ''))
+    return package
+
+
+def read_preferences(package):
+    library = package.packageLib
+    if LIB_KEY in library:
+        return Preferences.decode(library[LIB_KEY])
+    key = legacy_font_key(str(package.path or ''))
+    if key:
+        return Preferences.decode(QtCore.QSettings().value(key, ''))
+    return Preferences()
+
+
+def write_preferences(package, state):
+    # Read the current library on every write so edits by other scripts survive.
+    library = dict(package.packageLib)
+    library[LIB_KEY] = state.to_lib()
+    package.packageLib = library
+    package.changed()
 
 
 def mix(a, b, t):
@@ -656,17 +683,13 @@ class LetteringDialog(QtGui.QDialog):
     version = app_version
     size_px = 318
 
-    def __init__(self, store=None):
+    def __init__(self):
         super().__init__()
         self.setWindowTitle(f'{app_name} {app_version}')
         self.setWindowFlags(QtCore.Qt.Window | QtCore.Qt.WindowStaysOnTopHint)
         self.setStyleSheet(STYLE)
-        self.store = QtCore.QSettings() if store is None else store
         self.font_ref = self.saved_state = None
-        self.unsaved = {}
-        self.preference_timer = QtCore.QTimer(self)
-        self.preference_timer.setSingleShot(True)
-        self.preference_timer.timeout.connect(self.save_preferences)
+        self.restoring = False
         self.letter = self.preview = None
         self.seeds = Settings().seeds
         self.serial = 7
@@ -708,7 +731,7 @@ class LetteringDialog(QtGui.QDialog):
         layout.addLayout(self.footer(), 3, 0, 1, 2)
 
         for option in (self.overlay, self.show_nodes, self.save_mask):
-            option.toggled.connect(self.queue_save)
+            option.toggled.connect(self.save_preferences)
 
         # Filter only our own widgets. Space in FontLab's editor still pans the canvas.
         for widget in (self,) + self.findChildren('QWidget'):
@@ -890,52 +913,35 @@ class LetteringDialog(QtGui.QDialog):
         return Preferences(self.settings(), self.locks_state(), self.show_nodes.isChecked(),
                            self.overlay.isChecked(), self.save_mask.isChecked(), self.serial)
 
-    def queue_save(self, *_):
-        if self.font_ref is not None:
-            self.preference_timer.start(200)
-
-    def save_preferences(self):
-        self.preference_timer.stop()
-        if self.font_ref is None:
+    def save_preferences(self, *_, on_apply=False):
+        if self.restoring or self.font_ref is None:
             return
         state = self.preferences()
-        if state == self.saved_state:
+        if state == self.saved_state and not on_apply:
             return
-        package_id, key = self.font_ref
-        if key:
-            self.store.setValue(key, state.encode())
-            self.store.sync()
-            if self.store.status() != QtCore.QSettings.NoError:
-                self.message('환경설정을 저장하지 못했습니다. FontLab 설정 폴더의 쓰기 권한을 확인하세요.')
-                return
-        else:
-            self.unsaved[package_id] = state
+        package = active_package()
+        if package is None or package.id != self.font_ref:
+            return
+        if state == self.saved_state and LIB_KEY in package.packageLib:
+            return
+        try:
+            write_preferences(package, state)
+        except Exception as error:
+            self.message('폰트 설정을 저장하지 못했습니다. {}'.format(error))
+            return
         self.saved_state = state
 
-    def switch_font(self, target):
+    def switch_font(self, package):
+        target = package.id if package is not None else None
         if self.font_ref == target:
             return
-        self.save_preferences()
-        previous = self.font_ref
-        self.font_ref = None
-        if target is None:
+        # Disconnect writes while signals fire for the newly selected font.
+        self.font_ref = self.saved_state = None
+        if package is None:
             return
-        package_id, key = target
-        if previous and package_id == previous[0] and key:
-            # First save or Save As. Keep the live settings under the new path.
-            self.font_ref = target
-            self.unsaved.pop(package_id, None)
-            self.saved_state = None
-            self.save_preferences()
-            return
-        if key:
-            state = Preferences.decode(self.store.value(key, ''))
-        else:
-            state = self.unsaved.get(package_id, Preferences())
+        state = read_preferences(package)
         self.serial = state.serial
-        self.restore(state.effect)
-        for lock, checked in zip(self.locks, state.locks):
-            lock.setChecked(checked)
+        self.restore(state.effect, state.locks)
         self.show_nodes.setChecked(state.nodes)
         self.overlay.setChecked(state.overlay)
         self.save_mask.setChecked(state.mask)
@@ -943,7 +949,6 @@ class LetteringDialog(QtGui.QDialog):
         self.font_ref = target
 
     def update_buttons(self):
-        self.queue_save()
         for label, seed in zip(self.seed_labels, self.seeds):
             label.setText('#{}'.format(seed))
         self.count.setText('시안 {}개'.format(len(self.cards)))
@@ -985,7 +990,7 @@ class LetteringDialog(QtGui.QDialog):
         self.strip.setColumnCount(0)
         self.canvas.clear()
         self.before.clear()
-        self.switch_font(font_identity())
+        self.switch_font(active_package())
         self.before_title.setText('원본')
         self.after_title.setText('미리보기')
         fg = fl.CurrentGlyph()
@@ -1017,14 +1022,22 @@ class LetteringDialog(QtGui.QDialog):
         else:
             self.refresh_preview()
 
-    def restore(self, settings):
-        self.seeds = settings.seeds
-        for group, checked in zip(self.groups, settings.enabled):
-            group.setChecked(checked)
-        for spin, value in zip(self.spins, settings.values):
-            spin.setValue(value)
-        self.collapse.setChecked(settings.collapse)
-        self.simplify.setChecked(settings.simplify)
+    def restore(self, settings, locks=None):
+        self.restoring = True
+        try:
+            self.seeds = settings.seeds
+            for group, checked in zip(self.groups, settings.enabled):
+                group.setChecked(checked)
+            for spin, value in zip(self.spins, settings.values):
+                spin.setValue(value)
+            self.collapse.setChecked(settings.collapse)
+            self.simplify.setChecked(settings.simplify)
+            if locks is not None:
+                for lock, checked in zip(self.locks, locks):
+                    lock.setChecked(checked)
+        finally:
+            self.restoring = False
+        self.save_preferences()
         if self.letter:
             self.refresh_preview()
         else:
@@ -1032,11 +1045,12 @@ class LetteringDialog(QtGui.QDialog):
 
     def reset(self):
         self.stop()
-        for lock in self.locks:
-            lock.setChecked(False)
-        self.restore(Settings())
+        self.restore(Settings(), (False, False))
 
     def lock_changed(self, *_):
+        if self.restoring:
+            return
+        self.save_preferences()
         self.batch_timer.stop()
         self.remaining = 0
         self.update_buttons()
@@ -1050,6 +1064,9 @@ class LetteringDialog(QtGui.QDialog):
         self.schedule()
 
     def schedule(self, *_):
+        if self.restoring:
+            return
+        self.save_preferences()
         self.stop()
         self.preview = None
         self.update_buttons()
@@ -1134,7 +1151,6 @@ class LetteringDialog(QtGui.QDialog):
         self.queue_sync()
 
     def unwatch_source(self):
-        self.save_preferences()
         for signal in self.source_signals:
             signal.disconnect(self.queue_sync)
         self.source_signals.clear()
@@ -1150,7 +1166,8 @@ class LetteringDialog(QtGui.QDialog):
     def sync_source(self):
         if not self.visible:
             return
-        if self.letter and self.font_ref == font_identity():
+        package = active_package()
+        if self.letter and package is not None and self.font_ref == package.id:
             try:
                 if self.letter.signature == inspect_layer(*current()):
                     return
@@ -1247,6 +1264,8 @@ class LetteringDialog(QtGui.QDialog):
             self.remaining -= 1
         if self.remaining:
             self.batch_timer.start(1)
+        else:
+            self.save_preferences()
         self.update_buttons()
 
     def commit(self):
@@ -1260,6 +1279,8 @@ class LetteringDialog(QtGui.QDialog):
             self.update_buttons()
             return
         self.load(after_apply=True)
+        # Also embed a legacy preset when applied without moving any controls.
+        self.save_preferences(on_apply=True)
 
 
 def show_lettering():
@@ -1270,7 +1291,7 @@ def show_lettering():
         old.raise_()
         old.activateWindow()
         return
-    if old is not None and hasattr(old, 'save_preferences'):
+    if old is not None and hasattr(old, 'preference_timer'):
         old.save_preferences()
     dialog = LetteringDialog()
     if old is not None:
@@ -1278,7 +1299,7 @@ def show_lettering():
             dialog.history = old.history
             dialog.load()
             # Carry the previous version's session across the first upgrade only.
-            if (old.letter and dialog.font_ref and old.letter.signature[0] == dialog.font_ref[0]
+            if (old.letter and dialog.font_ref and old.letter.signature[0] == dialog.font_ref
                     and not hasattr(old, 'font_ref')):
                 dialog.serial = old.serial
                 dialog.restore(old.settings())

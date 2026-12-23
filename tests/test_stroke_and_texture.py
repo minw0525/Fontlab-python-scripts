@@ -1,4 +1,5 @@
 """Exercise the outline math without loading FontLab or Qt."""
+import json
 from pathlib import Path
 import runpy
 import sys
@@ -120,12 +121,12 @@ class DialogTests(unittest.TestCase):
     def test_source_events_only_reload_a_changed_visible_preview(self):
         dialog = object.__new__(lettering.LetteringDialog)
         dialog.visible = True
-        dialog.font_ref = (1, "font")
+        dialog.font_ref = 1
         dialog.letter = SimpleNamespace(signature=[1, 2, 3])
         dialog.load = Mock()
         signature = Mock(return_value=[1, 2, 3])
         with patch.dict(dialog.sync_source.__globals__, current=lambda: (),
-                        inspect_layer=signature, font_identity=lambda: dialog.font_ref):
+                        inspect_layer=signature, active_package=lambda: SimpleNamespace(id=1)):
             dialog.sync_source()
             dialog.load.assert_not_called()
             signature.return_value = [1, 2, 4]
@@ -142,39 +143,81 @@ class PreferenceTests(unittest.TestCase):
             effect=lettering.Settings((-100, 1, 2, 3, 4, 5, 6, 100),
                                       (False, True), (51, 13), True, True),
             locks=(True, False), nodes=True, overlay=True, mask=True, serial=77)
-        self.assertEqual(lettering.Preferences.decode(state.encode()), state)
+        self.assertEqual(lettering.Preferences.decode(state.to_lib()), state)
 
     def test_invalid_preferences_use_defaults(self):
         invalid = lettering.Preferences(effect=lettering.Settings(enabled=(1, False)))
-        for text in (None, '', '{}', 'null', 'malformed', invalid.encode(),
-                     lettering.Preferences(serial=-1).encode()):
+        for text in (None, '', '{}', 'null', 'malformed', invalid.to_lib(),
+                     lettering.Preferences(serial=-1).to_lib()):
             self.assertEqual(lettering.Preferences.decode(text), lettering.Preferences())
 
-    def test_file_identity_uses_the_full_path(self):
-        a = Path.cwd() / 'A' / 'Sample.vfj'
-        b = Path.cwd() / 'B' / 'Sample.vfj'
-        self.assertNotEqual(lettering.font_key(a), lettering.font_key(b))
-        self.assertEqual(lettering.font_key(a), lettering.font_key(a.parent / '..' / 'A' / a.name))
-        self.assertIsNone(lettering.font_key('Untitled'))
+    def test_vfj_integral_numbers_become_ints(self):
+        data = lettering.Preferences().to_lib()
+        data['effect']['values'] = [-56.0, 75.0, 72.0, 44.0, 40.0, 57.0, 55.0, 48.0]
+        data['effect']['seeds'] = [7.0, 8.0]
+        data['serial'] = 8.0
+        state = lettering.Preferences.decode(data)
+        self.assertEqual(state.effect.values[0], -56)
+        self.assertTrue(all(type(v) is int for v in state.effect.values + state.effect.seeds))
+        self.assertIs(type(state.serial), int)
+        data['effect']['values'][0] = -56.5
+        self.assertEqual(lettering.Preferences.decode(data), lettering.Preferences())
 
-    def test_switch_flushes_pending_edits_before_loading_next_font(self):
+    def test_renamed_font_uses_embedded_values_without_local_preferences(self):
+        state = lettering.Preferences(nodes=True, serial=15)
+        package = SimpleNamespace(packageLib={'com.Minwoo.JitterGlyphs': {'focus': 5}},
+                                  changed=Mock(), path='before.vfc')
+        lettering.write_preferences(package, state)
+        package.changed.assert_called_once_with()
+        self.assertEqual(package.packageLib['com.Minwoo.JitterGlyphs'], {'focus': 5})
+        copy = SimpleNamespace(packageLib=json.loads(json.dumps(package.packageLib)),
+                               path=str(Path.cwd() / 'moved.vfj'))
+        self.assertEqual(lettering.read_preferences(copy), state)
+
+    def test_legacy_is_read_only_and_never_overrides_an_embedded_preset(self):
+        path = str(Path.cwd() / 'Sample.vfj')
+        package = SimpleNamespace(packageLib={}, path=path)
+        state = lettering.Preferences(overlay=True)
+        store = Mock()
+        store.value.return_value = json.dumps(state.to_lib())
+        core = SimpleNamespace(QSettings=lambda: store)
+        with patch.dict(lettering.read_preferences.__globals__, QtCore=core):
+            self.assertEqual(lettering.read_preferences(package), state)
+            self.assertEqual(package.packageLib, {})
+            package.packageLib[lettering.LIB_KEY] = lettering.Preferences().to_lib()
+            self.assertEqual(lettering.read_preferences(package), lettering.Preferences())
+        store.value.assert_called_once_with(lettering.legacy_font_key(path), '')
+        store.setValue.assert_not_called()
+
+    def test_input_writes_immediately_and_only_to_the_bound_font(self):
         dialog = object.__new__(lettering.LetteringDialog)
-        dialog.font_ref = (1, 'first')
-        dialog.preference_timer = Mock()
+        package = SimpleNamespace(id=4, packageLib={}, changed=Mock())
+        dialog.font_ref = package.id
         dialog.saved_state = lettering.Preferences()
-        edited = lettering.Preferences(nodes=True, serial=20)
-        dialog.preferences = Mock(return_value=edited)
+        dialog.preferences = Mock(return_value=lettering.Preferences(mask=True))
+        with patch.dict(dialog.save_preferences.__globals__, active_package=lambda: package):
+            dialog.restoring = True
+            dialog.save_preferences()
+            self.assertEqual(package.packageLib, {})
+            dialog.restoring = False
+            dialog.save_preferences()
+            self.assertEqual(lettering.read_preferences(package), dialog.preferences())
+            dialog.save_preferences()
+            dialog.save_preferences(on_apply=True)
+            package.id = 5
+            dialog.preferences.return_value = lettering.Preferences(nodes=True)
+            dialog.save_preferences()
+        package.changed.assert_called_once_with()
+
+    def test_font_switch_restores_without_writing(self):
+        dialog = object.__new__(lettering.LetteringDialog)
+        dialog.font_ref = 1
         dialog.restore = Mock()
-        dialog.locks = (Mock(), Mock())
         dialog.show_nodes, dialog.overlay, dialog.save_mask = Mock(), Mock(), Mock()
-        dialog.store = Mock()
-        dialog.store.value.return_value = lettering.Preferences(mask=True).encode()
-        dialog.store.status.return_value = 0
-        core = SimpleNamespace(QSettings=SimpleNamespace(NoError=0))
-        with patch.dict(dialog.switch_font.__globals__, QtCore=core):
-            dialog.switch_font((2, 'second'))
-        dialog.store.setValue.assert_called_once_with('first', edited.encode())
-        dialog.store.sync.assert_called_once_with()
-        dialog.store.value.assert_called_once_with('second', '')
+        state = lettering.Preferences(mask=True, locks=(False, True))
+        package = SimpleNamespace(id=2, packageLib={lettering.LIB_KEY: state.to_lib()})
+        dialog.switch_font(package)
+        dialog.restore.assert_called_once_with(state.effect, state.locks)
         dialog.save_mask.setChecked.assert_called_once_with(True)
-        self.assertEqual(dialog.font_ref, (2, 'second'))
+        self.assertEqual(dialog.font_ref, 2)
+        self.assertEqual(dialog.saved_state, state)

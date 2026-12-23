@@ -69,8 +69,9 @@
 
 글리프를 선택하고 **MW: Roughen Glyphs**를 실행합니다. **획 굵기**와 **테두리 질감**은 각각 끄거나 켤 수 있습니다. **시드 고정**을 체크하면 **다른 무늬**와 **6개 생성**에서 해당 그룹의 무늬를 유지합니다. 변화를 줄 수 있는 그룹이 없으면 두 버튼은 비활성화됩니다.
 
-- FontLab을 다시 열면 같은 파일 경로의 폰트에 마지막 조절값과 시드, 그룹과 보기 옵션, 윤곽 처리 및 마스크 저장 설정이 복원됩니다. 설정은 이 컴퓨터의 FontLab 환경설정에 저장됩니다. 새 폰트는 처음 저장하기 전까지 현재 세션에서만 설정을 기억합니다.
-- 파일을 Finder 등에서 옮기거나 이름을 바꾸면 새 경로에 기본값을 사용합니다. 기존 바로가기를 위해 스크립트 파일명은 `Stroke_and_Texture.py`로 유지합니다.
+- 입력값을 바꾸면 현재 폰트의 `packageLib`에 있는 `com.Minwoo.RoughenGlyphs` 항목에 바로 기록합니다. 조절값, 두 시드와 잠금 여부, 그룹 상태, 보기 옵션, 윤곽 처리와 마스크 저장 설정을 기억합니다. 설정만 바꿔도 폰트가 수정 상태가 됩니다.
+- **폰트를 VFC 또는 VFJ로 저장**하면 이름을 바꾸거나 다른 컴퓨터로 옮겨도 설정이 따라갑니다. 윤곽을 바꾸려면 **적용**을 누르세요. 폰트에 설정만 저장할 때는 적용할 필요가 없습니다.
+- 이전 버전의 경로별 설정은 폰트에 저장된 값이 없을 때만 읽습니다. 이전 설정을 가져온 뒤 값을 바꾸거나 **적용**을 누르면 폰트에 기록됩니다. 기존 바로가기를 위해 파일명은 `Stroke_and_Texture.py`로 유지합니다.
 - [시안이 없는 상태](../Documentation/images/FL8/stroke-and-texture-empty.png)에서도 시안 한 줄의 공간을 유지합니다. 시안이 늘어나면 가로로 스크롤합니다.
 - **시안 추가**로 현재 결과를 저장하거나 **6개 생성**으로 새 시안을 만듭니다. 시안을 선택하면 수치와 시드, 그룹의 켜짐 상태, 핸들 접기와 단순화 설정이 복원됩니다. 시드 고정 체크는 그대로 유지됩니다. 값을 바꿔도 기존 시안은 남습니다.
 - **노드 보기**를 켜면 원본과 결과의 노드와 핸들이 표시됩니다. 창 안에서 스페이스바를 누르고 있는 동안만 볼 수도 있습니다. Tab으로 버튼에 이동한 뒤 Enter로 실행합니다. **핸들 접기**는 곡선을 짧은 직선으로 바꾸고 **윤곽 단순화**는 세부 굴곡을 줄여 노드 수를 줄입니다.
@@ -114,7 +115,7 @@ Open `MW_install_FL8.vfpy` in FontLab 8. Select scripts in **MW Manager → Scri
 | Toolbox Utilities | Adds tools for duplicating and spacing nodes, selecting contours and building symmetrical circles. |
 | Projective Transform | Applies a perspective transformation to glyph outlines. |
 | Jitter Glyphs | Moves outline nodes at random. |
-| [Roughen Glyphs](Scripts/Stroke_and_Texture.py) | Compare variants, lock stroke and texture seeds separately, and inspect nodes before applying. Settings are stored locally per font path. Rebuilding nodes may break master compatibility. |
+| [Roughen Glyphs](Scripts/Stroke_and_Texture.py) | Compare variants, lock stroke and texture seeds separately, and inspect nodes before applying. Save the font as VFC or VFJ to keep settings with the document. Rebuilding nodes may break master compatibility. |
 | Wiggle Glyphs | Distorts outlines using adjustable wavelengths and amplitudes. |
 | Expand Component Sources | Opens the unique component sources of the current text in a new tab. |
 | Reset Component Layer | Matches component layer references to the current glyph layer. |
