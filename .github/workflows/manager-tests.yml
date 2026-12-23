@@ -1,9 +1,9 @@
 name: MW Manager tests
 on:
   push:
-    paths: ['FL8/manager/**', 'FL8/Extensions/Script Shelf/**', 'tools/**', 'tests/**', 'FL8/MW_install_FL8.vfpy', '.github/workflows/manager-tests.yml']
+    paths: ['FL8/manager/**', 'FL8/Extensions/Script Shelf/**', 'FL9/Extensions/Script Shelf/**', 'tools/**', 'tests/**', 'FL8/MW_install_FL8.vfpy', '.github/workflows/manager-tests.yml']
   pull_request:
-    paths: ['FL8/manager/**', 'FL8/Extensions/Script Shelf/**', 'tools/**', 'tests/**', 'FL8/MW_install_FL8.vfpy', '.github/workflows/manager-tests.yml']
+    paths: ['FL8/manager/**', 'FL8/Extensions/Script Shelf/**', 'FL9/Extensions/Script Shelf/**', 'tools/**', 'tests/**', 'FL8/MW_install_FL8.vfpy', '.github/workflows/manager-tests.yml']
   workflow_dispatch:
 permissions:
   contents: read

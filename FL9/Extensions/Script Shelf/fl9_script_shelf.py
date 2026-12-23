@@ -49,6 +49,10 @@ class AddButton(QtGui.QToolButton):
     def choose(self):
         dialog = QtGui.QFileDialog(self, "Add scripts")
         dialog.setFileMode(QtGui.QFileDialog.ExistingFiles)
+        prefs = fontlab.flPreferences()
+        data = Path(prefs.dataPath or prefs.dataPathDefault).expanduser()
+        scripts = data / "Scripts"
+        dialog.setDirectory((scripts if scripts.is_dir() else data).as_posix())
         dialog.setNameFilter("FontLab scripts (*.py *.vfpy)")
         if dialog.exec():
             self.shelf.add_paths(Path(name) for name in dialog.selectedFiles())

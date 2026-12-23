@@ -88,6 +88,28 @@ class FontLabPathTests(unittest.TestCase):
             dialog.setFileMode.assert_called_once_with(mode)
             dialog.setDirectory.assert_called_once_with(scripts.as_posix())
 
+    def test_fl9_shelf_add_uses_current_scripts_folder(self):
+        gui = sys.modules['PythonQt'].QtGui
+        gui.QToolButton = object
+        gui.QFileDialog = Mock()
+        dialog = gui.QFileDialog.return_value
+        dialog.exec.return_value = False
+        sys.modules['fontlab'].flPreferences = lambda: self.prefs
+        source = ROOT / 'FL9/Extensions/Script Shelf/fl9_script_shelf.py'
+        shelf = runpy.run_path(str(source))
+        self.prefs.dataPathDefault = str(self.root / 'FontLab 9')
+        custom = self.root / 'OneDrive - 디자인' / '문서' / 'FontLab 9'
+        for base in (Path(self.prefs.dataPathDefault), custom):
+            base.mkdir(parents=True)
+            if base == custom:
+                self.prefs.dataPath = str(base)
+            for expected in (base, base / 'Scripts'):
+                expected.mkdir(exist_ok=True)
+                dialog.reset_mock()
+                shelf['AddButton'].choose(Mock())
+                dialog.setDirectory.assert_called_once_with(expected.as_posix())
+                dialog.setFileMode.assert_called_once_with(gui.QFileDialog.ExistingFiles)
+
     def test_invalid_paths_do_not_install_elsewhere(self):
         from mwsm_host import environment
         bad = self.root / 'file'
