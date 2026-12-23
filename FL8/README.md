@@ -15,7 +15,7 @@
 ### 필요 환경
 
 - 설치 시 인터넷 연결 필요
-- MW Manager, Script Shelf, Sort Text By Form은 별도 라이브러리 없이 사용 가능
+- MW Manager, Script Shelf, Sort Text By Form, Stroke and Texture는 별도 라이브러리 없이 사용 가능
 - 그 외 스크립트는 [TypeRig](https://github.com/kateliev/TypeRig) 필요
 
 ## 확장 기능
@@ -60,7 +60,16 @@
 | [Toolbox Utilities](Scripts/Toolbox_Utilities.py) | 노드 복제, 가로·세로 간격 조정, 윤곽 전체 선택, 대칭 원 그리기 |
 | [Projective Transform](Scripts/Projective_Transform.py) | 글리프 윤곽에 원근 변형 적용 |
 | [Jitter Glyphs](Scripts/Jitter_Glyphs.py) | 윤곽의 노드를 무작위로 이동 |
+| [Stroke and Texture](Scripts/Stroke_and_Texture.py) | 현재 글리프의 획 굵기와 테두리 질감을 따로 또는 함께 조절 |
 | [Wiggle Glyphs](Scripts/Wiggle_Glyphs.py) | 가로·세로 파장과 진폭을 조절해 윤곽을 물결 모양으로 변형 |
+
+#### Stroke and Texture
+
+<img src="../Documentation/images/FL8/stroke-and-texture.png" alt="봄 글리프의 획 굵기와 테두리 질감을 조절하는 창" width="675">
+
+글리프를 선택하고 **MW: Stroke and Texture**를 실행합니다. **획 굵기**에서 굵기·대비·필압·휨을, **테두리 질감**에서 결의 깊이·밀도·각짐과 코너 반경을 조절합니다. 그룹 제목의 체크를 해제하면 설정값을 유지한 채 해당 효과만 끕니다. **원본 겹치기**로 차이를 확인하고 **적용**을 누르면 한 번의 실행 취소로 되돌릴 수 있습니다. 다른 글리프를 선택한 뒤에는 **현재 글립 불러오기**를 누릅니다.
+
+현재 레이어의 닫힌 일반 윤곽만 지원합니다. 컴포넌트나 잠긴 요소가 있으면 적용하지 않습니다. 글자 폭은 유지하지만 요소 안의 겹친 윤곽을 합치고 노드를 다시 만들기 때문에 다른 마스터와 호환되지 않을 수 있습니다.
 
 ### 컴포넌트와 글리프 관리
 
@@ -82,7 +91,7 @@
 <details>
 <summary>English · Script reference</summary>
 
-Open `MW_install_FL8.vfpy` in FontLab 8. Select scripts in **MW Manager → Scripts**, then run them from **Scripts → MW Scripts**. All scripts except **Sort Text By Form** require [TypeRig](https://github.com/kateliev/TypeRig).
+Open `MW_install_FL8.vfpy` in FontLab 8. Select scripts in **MW Manager → Scripts**, then run them from **Scripts → MW Scripts**. All scripts except **Sort Text By Form** and **Stroke and Texture** require [TypeRig](https://github.com/kateliev/TypeRig).
 
 | Script | What it does |
 | --- | --- |
@@ -97,6 +106,7 @@ Open `MW_install_FL8.vfpy` in FontLab 8. Select scripts in **MW Manager → Scri
 | Toolbox Utilities | Adds tools for duplicating and spacing nodes, selecting contours and building symmetrical circles. |
 | Projective Transform | Applies a perspective transformation to glyph outlines. |
 | Jitter Glyphs | Moves outline nodes at random. |
+| [Stroke and Texture](Scripts/Stroke_and_Texture.py) | Adjusts stroke weight and edge texture independently on closed outlines in the active layer. Rebuilding nodes may break master compatibility. |
 | Wiggle Glyphs | Distorts outlines using adjustable wavelengths and amplitudes. |
 | Expand Component Sources | Opens the unique component sources of the current text in a new tab. |
 | Reset Component Layer | Matches component layer references to the current glyph layer. |
