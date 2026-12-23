@@ -34,11 +34,12 @@
 
 버튼을 드래그해 순서를 바꾸고, 우클릭해 이름과 연결 파일을 변경하거나 버튼을 삭제합니다. 패널 제목을 드래그하면 도크에 붙이거나 별도 창으로 띄울 수 있습니다.
 
-매니저로 설치한 스크립트는 사용자 데이터 폴더의 `Scripts/MW Scripts/`에 있습니다. macOS 기본 경로는 아래와 같습니다.
+**+**와 **Replace Script…**는 FontLab 사용자 데이터 폴더의 `Scripts`에서 열립니다. MW Manager로 설치한 스크립트는 그 안의 `MW Scripts` 폴더에 있습니다.
 
-```text
-~/Library/Application Support/FontLab/FontLab 8/Scripts/MW Scripts/
-```
+| 운영체제 | 기본 Scripts 폴더 |
+| --- | --- |
+| Windows | `%USERPROFILE%\Documents\FontLab\FontLab 8\Scripts` |
+| macOS | `~/Library/Application Support/FontLab/FontLab 8/Scripts` |
 
 ## 스크립트 목록
 

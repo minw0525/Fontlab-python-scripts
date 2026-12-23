@@ -7,7 +7,7 @@ import tokenize
 from PythonQt import QtCore, QtGui
 import fontlab
 
-app_version = "1.0.1"
+app_version = "1.0.2"
 TITLE = "Script Shelf"
 PANEL_ID = 0x534846
 SETTINGS = "ScriptShelf/slots"
@@ -23,6 +23,17 @@ def script_title(path):
     except (OSError, SyntaxError, UnicodeError):
         pass
     return path.stem
+
+
+def script_dialog(parent, title, mode):
+    dialog = QtGui.QFileDialog(parent, title)
+    dialog.setFileMode(mode)
+    dialog.setNameFilter("FontLab scripts (*.py *.vfpy)")
+    prefs = fontlab.flPreferences.instance()
+    data = Path(prefs.dataPath or prefs.dataPathDefault).expanduser()
+    scripts = data / "Scripts"
+    dialog.setDirectory((scripts if scripts.is_dir() else data).as_posix())
+    return dialog
 
 
 def dropped_scripts(event):
@@ -48,9 +59,7 @@ class AddButton(QtGui.QToolButton):
         self.clicked.connect(self.choose)
 
     def choose(self):
-        dialog = QtGui.QFileDialog(self, "Add scripts")
-        dialog.setFileMode(QtGui.QFileDialog.ExistingFiles)
-        dialog.setNameFilter("FontLab scripts (*.py *.vfpy)")
+        dialog = script_dialog(self, "Add scripts", QtGui.QFileDialog.ExistingFiles)
         if dialog.exec():
             self.shelf.add_paths(Path(name) for name in dialog.selectedFiles())
 
@@ -145,9 +154,7 @@ class ScriptButton(QtGui.QToolButton):
         self.shelf.refresh_buttons()
 
     def choose(self):
-        dialog = QtGui.QFileDialog(self, "Choose a FontLab script")
-        dialog.setFileMode(QtGui.QFileDialog.ExistingFile)
-        dialog.setNameFilter("FontLab scripts (*.py *.vfpy)")
+        dialog = script_dialog(self, "Choose a FontLab script", QtGui.QFileDialog.ExistingFile)
         if dialog.exec():
             self.assign(Path(dialog.selectedFiles()[0]))
 
