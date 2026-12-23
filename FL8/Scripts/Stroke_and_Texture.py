@@ -11,8 +11,9 @@ import fontlab as fl
 from PythonQt import QtCore, QtGui
 
 
-app_version = '1.1.1'
+app_version = '1.1.2'
 TITLE = 'Stroke and Texture'
+app_name = f'Minwoo | {TITLE}'
 GROUPS = (
     ('획 굵기', ('굵기', '획 대비', '필압 변화', '획의 휨')),
     ('테두리 질감', ('결 깊이', '결 밀도', '각짐', '코너 반경')),
@@ -540,7 +541,7 @@ class LetteringDialog(QtGui.QDialog):
 
     def __init__(self):
         super().__init__()
-        self.setWindowTitle(TITLE)
+        self.setWindowTitle(f'{app_name} {app_version}')
         self.setWindowFlags(QtCore.Qt.Tool)
         self.letter = self.preview = None
         self.seeds = Settings().seeds
@@ -725,7 +726,6 @@ class LetteringDialog(QtGui.QDialog):
         strip.setRowHeight(0, 158)
         strip.setFixedHeight(176)
         strip.currentCellChanged.connect(self.select_card)
-        strip.hide()
         return strip
 
     def footer(self):
@@ -761,7 +761,7 @@ class LetteringDialog(QtGui.QDialog):
     def update_buttons(self):
         for label, seed in zip(self.seed_labels, self.seeds):
             label.setText('#{}'.format(seed))
-        self.count.setText('시안 {}개'.format(len(self.cards)) if self.cards else '시안')
+        self.count.setText('시안 {}개'.format(len(self.cards)))
         vary = (self.letter is not None and not self.remaining and
                 any(self.settings().variable(self.locks_state())))
         self.shuffle.setEnabled(vary)
@@ -771,7 +771,6 @@ class LetteringDialog(QtGui.QDialog):
         self.add_button.setEnabled(self.preview is not None and not self.remaining
                                    and self.strip.currentColumn() < 0)
         self.apply_button.setEnabled(self.preview is not None and not self.remaining)
-        self.remove_button.setVisible(bool(self.cards))
         self.remove_button.setEnabled(self.strip.currentColumn() >= 0 and not self.remaining)
 
     def message(self, text=''):
@@ -799,7 +798,6 @@ class LetteringDialog(QtGui.QDialog):
         self.letter = self.preview = None
         self.cards = []
         self.strip.setColumnCount(0)
-        self.strip.hide()
         self.canvas.clear()
         self.before.clear()
         self.before_title.setText('원본')
@@ -991,7 +989,6 @@ class LetteringDialog(QtGui.QDialog):
                 self.insert_thumbnail(i, settings, path)
         finally:
             self.strip.blockSignals(False)
-        self.strip.setVisible(bool(self.cards))
 
     def mark_card(self):
         settings = self.settings()
@@ -1025,7 +1022,6 @@ class LetteringDialog(QtGui.QDialog):
         self.cards.append((settings, path))
         self.strip.setColumnCount(index + 1)
         item = self.insert_thumbnail(index, settings, path)
-        self.strip.show()
         self.strip.scrollToItem(item)
 
     def add_card(self):
