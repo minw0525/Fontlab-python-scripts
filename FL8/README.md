@@ -67,7 +67,9 @@
 
 <img src="../Documentation/images/FL8/stroke-and-texture.png" alt="Roughen Glyphs의 원본과 변형 결과, 시안 여섯 개, 획 굵기와 질감 설정" width="900">
 
-글리프를 선택하고 **MW: Roughen Glyphs**를 실행합니다. **획 굵기**와 **테두리 질감**은 각각 끄거나 켤 수 있습니다. **시드 고정**을 체크하면 **다른 무늬**와 **6개 생성**에서 해당 그룹의 무늬를 유지합니다. 변화를 줄 수 있는 그룹이 없으면 두 버튼은 비활성화됩니다.
+글리프를 선택하고 **MW: Roughen Glyphs**를 실행합니다. **획 굵기**와 **테두리 질감**은 각각 끄거나 켤 수 있습니다. 각 그룹의 **새 시드**를 누르면 해당 그룹의 시드만 바뀝니다. **시드 고정**을 체크한 상태에서도 직접 바꿀 수 있습니다.
+
+**6개 생성**은 고정한 그룹의 현재 시드를 유지합니다. 예를 들어 획 굵기를 고정하고 테두리 질감만 바꿔 비교할 수 있습니다. 획 굵기는 필압 변화나 획의 휨이, 테두리 질감은 결 깊이가 0보다 클 때 시드를 바꿀 수 있습니다. 바꿀 수 있는 그룹이 모두 고정되면 **6개 생성**이 비활성화됩니다.
 
 - 입력값을 바꾸면 현재 폰트의 `packageLib`에 있는 `com.Minwoo.RoughenGlyphs` 항목에 바로 기록합니다. 조절값, 두 시드와 잠금 여부, 그룹 상태, 보기 옵션, 윤곽 처리와 마스크 저장 설정을 기억합니다. 설정만 바꿔도 폰트가 수정 상태가 됩니다.
 - **폰트를 VFC 또는 VFJ로 저장**하면 이름을 바꾸거나 다른 컴퓨터로 옮겨도 설정이 따라갑니다. 윤곽을 바꾸려면 **적용**을 누르세요. 폰트에 설정만 저장할 때는 적용할 필요가 없습니다.
@@ -115,7 +117,7 @@ Open `MW_install_FL8.vfpy` in FontLab 8. Select scripts in **MW Manager → Scri
 | Toolbox Utilities | Adds tools for duplicating and spacing nodes, selecting contours and building symmetrical circles. |
 | Projective Transform | Applies a perspective transformation to glyph outlines. |
 | Jitter Glyphs | Moves outline nodes at random. |
-| [Roughen Glyphs](Scripts/Stroke_and_Texture.py) | Compare variants, lock stroke and texture seeds separately, and inspect nodes before applying. Save the font as VFC or VFJ to keep settings with the document. Rebuilding nodes may break master compatibility. |
+| [Roughen Glyphs](Scripts/Stroke_and_Texture.py) | Change either seed independently, even when locked. Generating six variants keeps locked seeds fixed. Inspect nodes before applying. Save the font as VFC or VFJ to keep settings with the document. Rebuilding nodes may break master compatibility. |
 | Wiggle Glyphs | Distorts outlines using adjustable wavelengths and amplitudes. |
 | Expand Component Sources | Opens the unique component sources of the current text in a new tab. |
 | Reset Component Layer | Matches component layer references to the current glyph layer. |

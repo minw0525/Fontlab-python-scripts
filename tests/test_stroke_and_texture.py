@@ -89,6 +89,47 @@ class CandidateTests(unittest.TestCase):
 
 
 class DialogTests(unittest.TestCase):
+    def test_manual_seed_changes_only_one_group_even_with_both_locks_on(self):
+        dialog = object.__new__(lettering.LetteringDialog)
+        dialog.seeds = (7, 7)
+        dialog.serial = 7
+        dialog.schedule = Mock()
+        dialog.settings = lambda: lettering.Settings(seeds=dialog.seeds)
+        dialog.locks_state = lambda: (True, True)
+        dialog.vary(0)
+        self.assertEqual(dialog.seeds, (8, 7))
+        dialog.vary(1)
+        self.assertEqual(dialog.seeds, (8, 9))
+        self.assertEqual(dialog.schedule.call_count, 2)
+        dialog.locks_state = lambda: (True, False)
+        self.assertEqual([dialog.next_variant().seeds for _ in range(6)],
+                         [(8, i) for i in range(10, 16)])
+        dialog.locks_state = lambda: (False, True)
+        self.assertEqual(dialog.next_variant().seeds, (16, 9))
+        self.assertEqual(dialog.seeds, (8, 9))
+
+    def test_manual_buttons_ignore_locks_but_respect_effects_and_generation(self):
+        dialog = object.__new__(lettering.LetteringDialog)
+        dialog.letter, dialog.preview = object(), None
+        dialog.seed_buttons = [Mock(), Mock()]
+        dialog.seed_labels = [Mock(), Mock()]
+        dialog.seeds, dialog.cards = (7, 7), []
+        dialog.count, dialog.strip = Mock(), Mock()
+        dialog.strip.currentColumn.return_value = -1
+        dialog.batch_button, dialog.add_button = Mock(), Mock()
+        dialog.remove_button, dialog.apply_button = Mock(), Mock()
+        dialog.locks_state = lambda: (True, True)
+        for enabled, remaining, expected in [
+                ((True, True), 0, (True, True)),
+                ((False, True), 0, (False, True)),
+                ((True, True), 6, (False, False))]:
+            dialog.settings = Mock(return_value=lettering.Settings(enabled=enabled))
+            dialog.remaining = remaining
+            dialog.update_buttons()
+            for button, active in zip(dialog.seed_buttons, expected):
+                button.setEnabled.assert_called_with(active)
+            dialog.batch_button.setEnabled.assert_called_with(False)
+
     def test_close_does_not_receive_clicked_flag(self):
         button = Mock()
         closed = []

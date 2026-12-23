@@ -14,7 +14,7 @@ import fontlab as fl
 from PythonQt import QtCore, QtGui
 
 
-app_version = '1.3.0'
+app_version = '1.4.0'
 TITLE = 'Roughen Glyphs'
 app_name = f'Minwoo | {TITLE}'
 LIB_KEY = 'com.Minwoo.RoughenGlyphs'
@@ -58,6 +58,7 @@ QPushButton {
 }
 QPushButton:hover { background: #393a3c; border-color: #858585; }
 QPushButton:pressed { background: #484a4d; }
+QPushButton#newSeed { min-height: 23px; padding: 0 6px; }
 QPushButton#apply { background: #2469c8; border-color: #397ddd; color: white; font-weight: 600; }
 QPushButton#apply:hover { background: #2874dc; }
 QPushButton#apply:pressed { background: #1956ae; }
@@ -100,7 +101,7 @@ class Settings(NamedTuple):
     def controls(self):
         return tuple(v if self.enabled[i // 4] else 0 for i, v in enumerate(self.values))
 
-    def variable(self, locks):
+    def variable(self, locks=(False, False)):
         values = self.controls()
         return (not locks[0] and bool(values[2] or values[3]),
                 not locks[1] and bool(values[4]))
@@ -708,7 +709,7 @@ class LetteringDialog(QtGui.QDialog):
         self.sync_timer.timeout.connect(self.sync_source)
         self.source_signals = []
         self.groups, self.spins, self.locks = [], [], []
-        self.seed_labels = []
+        self.seed_labels, self.seed_buttons = [], []
         layout = QtGui.QGridLayout(self)
         layout.setContentsMargins(16, 14, 16, 14)
         layout.setSizeConstraint(QtGui.QLayout.SetFixedSize)
@@ -781,24 +782,18 @@ class LetteringDialog(QtGui.QDialog):
         panels.setVerticalSpacing(5)
         self.before, self.canvas = QtGui.QLabel(), QtGui.QLabel()
         self.before_title, self.after_title = self.title('원본'), self.title('미리보기')
-        self.shuffle = self.button('다른 무늬', self.vary)
         for i, (label, canvas) in enumerate(((self.before_title, self.before),
                                              (self.after_title, self.canvas))):
             canvas.setFixedSize(self.size_px, self.size_px)
             canvas.setAccessibleName(label.text)
-            row = QtGui.QHBoxLayout()
-            row.addWidget(label)
-            row.addStretch()
-            if i:
-                row.addWidget(self.shuffle)
-            panels.addLayout(row, 0, i)
+            panels.addWidget(label, 0, i)
             panels.addWidget(canvas, 1, i)
         return panels
 
     def effect_controls(self):
         controls = QtGui.QVBoxLayout()
         controls.setSpacing(8)
-        for title, labels in GROUPS:
+        for group, (title, labels) in enumerate(GROUPS):
             box = QtGui.QGroupBox(title)
             box.setCheckable(True)
             box.setChecked(True)
@@ -828,14 +823,22 @@ class LetteringDialog(QtGui.QDialog):
                 grid.addWidget(spin, row, 2)
             lock = QtGui.QCheckBox('시드 고정')
             lock.setAccessibleName(title + ' 시드 고정')
+            lock.setToolTip('6개 생성 시 이 그룹의 시드를 유지합니다.')
             lock.toggled.connect(self.lock_changed)
             self.locks.append(lock)
             seed = QtGui.QLabel()
             seed.setObjectName('seed')
             seed.setAlignment(QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter)
             self.seed_labels.append(seed)
-            grid.addWidget(lock, 4, 0, 1, 2)
-            grid.addWidget(seed, 4, 2)
+            seed_row = QtGui.QHBoxLayout()
+            seed_row.addWidget(lock)
+            seed_row.addWidget(seed, 1)
+            grid.addLayout(seed_row, 4, 0, 1, 2)
+            button = self.button('새 시드', lambda i=group: self.vary(i))
+            button.setObjectName('newSeed')
+            button.setAccessibleName(title + ' 새 시드')
+            self.seed_buttons.append(button)
+            grid.addWidget(button, 4, 2)
             box.toggled.connect(self.schedule)
             self.groups.append(box)
             controls.addWidget(box)
@@ -949,13 +952,14 @@ class LetteringDialog(QtGui.QDialog):
         self.font_ref = target
 
     def update_buttons(self):
-        for label, seed in zip(self.seed_labels, self.seeds):
+        ready = self.letter is not None and not self.remaining
+        settings = self.settings()
+        for label, seed, button, varies in zip(self.seed_labels, self.seeds,
+                                               self.seed_buttons, settings.variable()):
             label.setText('#{}'.format(seed))
+            button.setEnabled(ready and varies)
         self.count.setText('시안 {}개'.format(len(self.cards)))
-        vary = (self.letter is not None and not self.remaining and
-                any(self.settings().variable(self.locks_state())))
-        self.shuffle.setEnabled(vary)
-        self.batch_button.setEnabled(vary)
+        self.batch_button.setEnabled(ready and any(settings.variable(self.locks_state())))
         self.batch_button.setText('생성 중 {}/6'.format(BATCH - self.remaining)
                                   if self.remaining else '6개 생성')
         self.add_button.setEnabled(self.preview is not None and not self.remaining
@@ -1059,8 +1063,11 @@ class LetteringDialog(QtGui.QDialog):
         self.serial += 1
         return self.settings().variant(self.locks_state(), self.serial)
 
-    def vary(self):
-        self.seeds = self.next_variant().seeds
+    def vary(self, group):
+        # Locks only affect batch generation. A manual change sets the new fixed seed.
+        self.serial += 1
+        self.seeds = tuple(self.serial if i == group else seed
+                           for i, seed in enumerate(self.seeds))
         self.schedule()
 
     def schedule(self, *_):
