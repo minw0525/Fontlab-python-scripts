@@ -365,7 +365,7 @@
     {
       "id": "stroke-and-texture",
       "name": "Stroke and Texture",
-      "description": "현재 글립의 획 굵기와 테두리 질감을 따로 또는 함께 조절",
+      "description": "획 굵기와 테두리 질감을 따로 고정해 여러 시안을 만들고 노드를 비교",
       "recommended_fontlab": "8.4.2+",
       "target_python": "3.11",
       "platforms": [

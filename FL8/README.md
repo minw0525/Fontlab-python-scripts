@@ -67,9 +67,14 @@
 
 <img src="../Documentation/images/FL8/stroke-and-texture.png" alt="봄 글리프의 획 굵기와 테두리 질감을 조절하는 창" width="675">
 
-글리프를 선택하고 **MW: Stroke and Texture**를 실행합니다. **획 굵기**에서 굵기·대비·필압·휨을, **테두리 질감**에서 결의 깊이·밀도·각짐과 코너 반경을 조절합니다. 그룹 제목의 체크를 해제하면 설정값을 유지한 채 해당 효과만 끕니다. **원본 겹치기**로 차이를 확인하고 **적용**을 누르면 한 번의 실행 취소로 되돌릴 수 있습니다. 다른 글리프를 선택한 뒤에는 **현재 글립 불러오기**를 누릅니다.
+글리프를 선택하고 **MW: Stroke and Texture**를 실행합니다. **획 굵기**와 **테두리 질감**은 각각 끄거나 켤 수 있습니다. **시드 고정**을 체크하면 **다른 무늬**와 **6개 생성**에서 해당 그룹의 무늬를 유지합니다. 변화를 줄 수 있는 그룹이 없으면 두 버튼은 비활성화됩니다.
 
-현재 레이어의 닫힌 일반 윤곽만 지원합니다. 컴포넌트나 잠긴 요소가 있으면 적용하지 않습니다. 글자 폭은 유지하지만 요소 안의 겹친 윤곽을 합치고 노드를 다시 만들기 때문에 다른 마스터와 호환되지 않을 수 있습니다.
+- **시안 추가**로 현재 결과를 저장하거나 **6개 생성**으로 새 시안을 만듭니다. 시안을 선택하면 수치와 시드, 그룹의 켜짐 상태, 핸들 접기와 단순화 설정이 복원됩니다. 시드 고정 체크는 그대로 유지됩니다. 값을 바꿔도 기존 시안은 남습니다.
+- **노드 보기**를 켜거나 스페이스바를 누르고 있으면 원본과 결과의 노드 및 핸들이 표시됩니다. **핸들 접기**는 곡선을 짧은 직선으로 바꾸고 **윤곽 단순화**는 세부 굴곡을 줄여 노드 수를 줄입니다.
+- **이전 글립**과 **다음 글립**은 폰트 순서대로 이동합니다. FontLab에서 직접 선택을 바꿨다면 **현재 글립 불러오기**를 누릅니다. 시안은 현재 세션에서 글리프와 레이어별로 보관하며, 원본이 바뀌면 해당 목록을 비웁니다.
+- **적용**을 눌러야 윤곽이 바뀝니다. **원본 마스크 저장**을 켜면 빈 마스크에 원본도 복사합니다. 기존 마스크에 도형이 있으면 적용을 중단합니다. 한 번의 실행 취소로 되돌릴 수 있습니다.
+
+현재 레이어의 닫힌 일반 윤곽만 지원합니다. 글자 폭은 유지하지만 요소 안의 겹친 윤곽을 합치고 노드를 다시 만들기 때문에 다른 마스터와 호환되지 않을 수 있습니다.
 
 ### 컴포넌트와 글리프 관리
 
@@ -106,7 +111,7 @@ Open `MW_install_FL8.vfpy` in FontLab 8. Select scripts in **MW Manager → Scri
 | Toolbox Utilities | Adds tools for duplicating and spacing nodes, selecting contours and building symmetrical circles. |
 | Projective Transform | Applies a perspective transformation to glyph outlines. |
 | Jitter Glyphs | Moves outline nodes at random. |
-| [Stroke and Texture](Scripts/Stroke_and_Texture.py) | Adjusts stroke weight and edge texture independently on closed outlines in the active layer. Rebuilding nodes may break master compatibility. |
+| [Stroke and Texture](Scripts/Stroke_and_Texture.py) | Compare variants, lock stroke and texture seeds separately, and inspect nodes before applying to the active layer. Rebuilding nodes may break master compatibility. |
 | Wiggle Glyphs | Distorts outlines using adjustable wavelengths and amplitudes. |
 | Expand Component Sources | Opens the unique component sources of the current text in a new tab. |
 | Reset Component Layer | Matches component layer references to the current glyph layer. |

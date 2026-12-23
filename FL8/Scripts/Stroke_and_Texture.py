@@ -5,18 +5,42 @@ import math
 import sys
 from bisect import bisect_right
 from itertools import accumulate
+from typing import NamedTuple
 
 import fontlab as fl
 from PythonQt import QtCore, QtGui
 
 
-app_version = '1.0.0'
+app_version = '1.1.0'
 TITLE = 'Stroke and Texture'
 GROUPS = (
     ('획 굵기', ('굵기', '획 대비', '필압 변화', '획의 휨')),
     ('테두리 질감', ('결 깊이', '결 밀도', '각짐', '코너 반경')),
 )
 DEFAULTS = (5, 75, 72, 55, 40, 57, 55, 48)
+BATCH = 6
+
+
+class Settings(NamedTuple):
+    """Immutable snapshot, including values behind disabled groups."""
+    values: tuple = DEFAULTS
+    enabled: tuple = (True, True)
+    seeds: tuple = (7, 7)
+    collapse: bool = False
+    simplify: bool = False
+
+    def controls(self):
+        return tuple(v if self.enabled[i // 4] else 0 for i, v in enumerate(self.values))
+
+    def variable(self, locks):
+        values = self.controls()
+        return (not locks[0] and bool(values[2] or values[3]),
+                not locks[1] and bool(values[4]))
+
+    def variant(self, locks, new_seed):
+        seeds = tuple(new_seed if vary else seed
+                      for seed, vary in zip(self.seeds, self.variable(locks)))
+        return self._replace(seeds=seeds)
 
 
 def mix(a, b, t):
@@ -187,7 +211,7 @@ class Boundary:
         return [p + offsets[i] + bend * self.bend[i] + detail[i] for i, p in enumerate(points)]
 
 
-def fit(points, tolerance=2.3):
+def fit(points, tolerance=2.3, lines_only=False):
     """Fit by chord length, splitting at the largest error. Output lines and cubics."""
     result = []
     stack = [points + points[:1]]
@@ -206,7 +230,7 @@ def fit(points, tolerance=2.3):
         if max(map(abs, errors)) <= tolerance and a != b:
             result.append((a, b))
             continue
-        if len(ts) > 1:
+        if not lines_only and len(ts) > 1:
             # Solve for two handle offsets relative to a straight cubic.
             uu = uv = vv = 0.
             ue = ve = 0j
@@ -270,7 +294,7 @@ def curve_path(contours):
     return path
 
 
-def clean_and_fit(points):
+def clean_and_fit(points, settings):
     # Keep the main contour when an inward offset folds over at an acute corner.
     pieces = sorted(rings(polygon(points).simplified()), key=lambda ring: abs(area(ring)), reverse=True)
     if not pieces or (len(pieces) > 1 and abs(area(pieces[1])) > .03 * abs(area(pieces[0]))):
@@ -278,7 +302,8 @@ def clean_and_fit(points):
     main = pieces[0]
     if area(main) * area(points) < 0:
         main.reverse()
-    segments = fit(main)
+    segments = fit(main, tolerance=5.5 if settings.simplify else 2.3,
+                   lines_only=settings.collapse)
     if len(segments) < 2:
         raise ValueError('너무 작은 윤곽이 있습니다. 변형량을 줄여 주세요.')
     return segments
@@ -332,12 +357,19 @@ class Letter:
         if not self.code:
             self.code = sum(map(ord, glyph.name))
         self.original = winding_path()
+        self.nodes = []
         self.groups = []
         self.key = None
         self.multiple = sum(bool(l.isMasterLayer) for l in glyph.layers) > 1
         ordered = []
         for shape in layer.shapes:
             shape.ensurePaths()
+            for contour in shape.contours:
+                nodes = []
+                for node in contour.nodes():
+                    p = shape.transform.map(QtCore.QPointF(node.x, node.y))
+                    nodes.append((complex(p.x(), -p.y()) * self.scale, node.isOn()))
+                self.nodes.append(nodes)
             path = shape.transform.map(shape.closedPath)
             path = QtGui.QTransform().scale(self.scale, -self.scale).map(path)
             source = list(rings(path))
@@ -366,22 +398,22 @@ class Letter:
         widths = sorted(d for loop in self.loops for d, _ in loop.limits if 35 < d < 540)
         self.stroke = min(320., widths[int(.42 * len(widths))] if widths else 230.)
 
-    def render(self, controls, seed):
-        values = [v / 100 for v in controls]
-        key = seed * 7919 + self.code * 31
-        if self.key != key:
+    def render(self, settings):
+        values = [v / 100 for v in settings.controls()]
+        stroke_key, texture_key = (s * 7919 + self.code * 31 for s in settings.seeds)
+        if self.key != stroke_key:
             for loop in self.loops:
-                loop.prepare_field(key, self.advance, self.top, self.height)
-            self.key = key
+                loop.prepare_field(stroke_key, self.advance, self.top, self.height)
+            self.key = stroke_key
         groups, index = [], 0
         preview = winding_path()
         for count, reverse in self.groups:
             contours = []
             for loop in self.loops[index:index + count]:
-                points = loop.deform(values, self.stroke, key + index * 53)
+                points = loop.deform(values, self.stroke, texture_key + index * 53)
                 if reverse:
                     points.reverse()
-                contours.append(clean_and_fit(points))
+                contours.append(clean_and_fit(points, settings))
                 index += 1
             path = curve_path(contours)
             if len(list(rings(path.simplified()))) != count:
@@ -390,10 +422,14 @@ class Letter:
             groups.append(contours)
         return preview, groups
 
-    def apply(self, groups):
+    def apply(self, groups, save_mask=False):
         glyph, layer, package = current()
         if self.signature != inspect_layer(glyph, layer, package):
             raise ValueError('글립이나 레이어가 바뀌었습니다. 현재 글립을 다시 불러오세요.')
+        if save_mask:
+            mask = layer.getMaskLayer(False)
+            if mask is not None and (mask.shapesCount or mask.isLocked or mask.isLockedI):
+                raise ValueError('마스크가 잠겨 있거나 사용 중입니다. 원본 마스크 저장을 해제하세요.')
         replacements = []
         for shape, contours in zip(layer.shapes, groups):
             inverse = shape.transform.inverted()
@@ -419,7 +455,14 @@ class Letter:
         if not glyph.hasHistoryStates:
             glyph.checkInitHistoryState(glyph.currentHistoryState())
         done = []
+        backups = []
         try:
+            if save_mask:
+                mask = layer.getMaskLayer(True)
+                for old, _ in replacements:
+                    backup = old.clone()
+                    mask.addShape(backup)
+                    backups.append(backup)
             for old, new in replacements:
                 layer.replaceShape(old, new)
                 done.append((old, new))
@@ -429,37 +472,120 @@ class Letter:
         except Exception:
             for old, new in reversed(done):
                 layer.replaceShape(new, old)
+            for backup in backups:
+                mask.removeShape(backup)
             glyph.changed()
             glyph.update()
             raise
 
 
+def result_nodes(groups):
+    return [[(p, i == 0) for segment in contour for i, p in enumerate(segment[:-1])]
+            for group in groups for contour in group]
+
+
+def draw_nodes(painter, contours, zoom):
+    def point(p):
+        return QtCore.QPointF(p.real, p.imag)
+
+    painter.setPen(QtGui.QPen(QtGui.QColor('#718397'), 1.6 / zoom))
+    for contour in contours:
+        for (a, on_a), (b, on_b) in edges(contour):
+            if on_a != on_b:
+                painter.drawLine(point(a), point(b))
+    painter.setPen(QtGui.QPen(QtGui.QColor('#203447'), 1.5 / zoom))
+    for on, color, radius in [(False, '#ffce62', 3.2), (True, '#fa795f', 4.7)]:
+        painter.setBrush(QtGui.QBrush(QtGui.QColor(color)))
+        r = radius / zoom
+        for contour in contours:
+            for p, is_on in contour:
+                if on == is_on:
+                    painter.drawEllipse(QtCore.QRectF(p.real - r, p.imag - r, 2*r, 2*r))
+
+
+def picture(original, path, size, nodes=None, overlay=False, frame=None):
+    "Use one framing for the two canvases, including asymmetric extensions."
+    bounds = original.boundingRect()
+    center = bounds.center()
+    box = (frame if frame is not None else path).boundingRect()
+    span = max(1, bounds.width(), bounds.height(),
+               1.6 * abs(box.left() - center.x()), 1.6 * abs(box.right() - center.x()),
+               1.6 * abs(box.top() - center.y()), 1.6 * abs(box.bottom() - center.y()))
+    zoom = size * 1.52 / span
+    image = QtGui.QPixmap(size * 2, size * 2)
+    image.fill(QtGui.QColor('white'))
+    painter = QtGui.QPainter()
+    painter.begin(image)
+    try:
+        painter.setRenderHint(QtGui.QPainter.Antialiasing)
+        painter.translate(size, size)
+        painter.scale(zoom, zoom)
+        painter.translate(-center.x(), -center.y())
+        painter.fillPath(path, QtGui.QBrush(QtGui.QColor('#ebedf0' if nodes else '#171717')))
+        if nodes:
+            painter.strokePath(path, QtGui.QPen(QtGui.QColor('#263848'), 2 / zoom))
+        if overlay:
+            painter.strokePath(original, QtGui.QPen(QtGui.QColor('#2689ed'), 2.2 / zoom))
+        if nodes:
+            draw_nodes(painter, nodes, zoom)
+    finally:
+        painter.end()
+    image.setDevicePixelRatio(2.)
+    return image
+
+
 class LetteringDialog(QtGui.QDialog):
+    version = app_version
+    size_px = 332
+
     def __init__(self):
         super().__init__()
         self.setWindowTitle(TITLE)
         self.setWindowFlags(QtCore.Qt.Tool)
         self.letter = self.preview = None
-        self.seed = 7
+        self.seeds = Settings().seeds
+        self.serial = 7
+        self.history = {}
+        self.cards = []
+        self.peeking = False
         self.timer = QtCore.QTimer(self)
         self.timer.setSingleShot(True)
         self.timer.timeout.connect(self.refresh_preview)
-        self.groups, self.spins = [], []
+        self.batch_timer = QtCore.QTimer(self)
+        self.batch_timer.setSingleShot(True)
+        self.batch_timer.timeout.connect(self.generate_one)
+        self.remaining = 0
+        self.groups, self.spins, self.locks = [], [], []
         layout = QtGui.QGridLayout(self)
-        layout.setSpacing(10)
+        layout.setSpacing(9)
+        layout.setSizeConstraint(QtGui.QLayout.SetFixedSize)
+        header = QtGui.QHBoxLayout()
+        self.previous = self.button('이전 글립', lambda: self.navigate(-1))
+        self.next = self.button('다음 글립', lambda: self.navigate(1))
+        header.addWidget(self.previous)
         self.heading = QtGui.QLabel()
         self.heading.setSizePolicy(QtGui.QSizePolicy.Ignored, QtGui.QSizePolicy.Preferred)
-        layout.addWidget(self.heading, 0, 0)
-        layout.addWidget(self.button('현재 글립 불러오기', self.load), 0, 1)
-        self.canvas = QtGui.QLabel()
-        self.canvas.setFixedSize(360, 360)
-        self.canvas.setAlignment(QtCore.Qt.AlignCenter)
-        layout.addWidget(self.canvas, 1, 0, 2, 1)
-        for index, (title, labels) in enumerate(GROUPS):
+        self.heading.setAlignment(QtCore.Qt.AlignCenter)
+        header.addWidget(self.heading, 1)
+        header.addWidget(self.next)
+        layout.addLayout(header, 0, 0, 1, 2)
+        layout.addWidget(self.button('현재 글립 불러오기', self.load), 0, 2)
+
+        self.before, self.canvas = QtGui.QLabel(), QtGui.QLabel()
+        self.before_title, self.after_title = QtGui.QLabel('원본'), QtGui.QLabel('미리보기')
+        for i, (label, canvas) in enumerate(((self.before_title, self.before),
+                                             (self.after_title, self.canvas))):
+            canvas.setFixedSize(self.size_px, self.size_px)
+            layout.addWidget(label, 1, i)
+            layout.addWidget(canvas, 2, i, 2, 1)
+
+        controls = QtGui.QVBoxLayout()
+        for title, labels in GROUPS:
             box = QtGui.QGroupBox(title)
             box.setCheckable(True)
             box.setChecked(True)
             grid = QtGui.QGridLayout(box)
+            grid.setVerticalSpacing(5)
             for row, label in enumerate(labels):
                 i = len(self.spins)
                 slider = QtGui.QSlider(QtCore.Qt.Horizontal)
@@ -479,26 +605,71 @@ class LetteringDialog(QtGui.QDialog):
                 grid.addWidget(QtGui.QLabel(label), row, 0)
                 grid.addWidget(slider, row, 1)
                 grid.addWidget(spin, row, 2)
+            lock = QtGui.QCheckBox()
+            lock.setAccessibleName(title + ' 시드 고정')
+            lock.toggled.connect(self.lock_changed)
+            self.locks.append(lock)
+            grid.addWidget(lock, 4, 0, 1, 3)
             box.toggled.connect(self.schedule)
             self.groups.append(box)
-            layout.addWidget(box, index + 1, 1)
+            controls.addWidget(box)
+        layout.addLayout(controls, 1, 2, 3, 1)
+
+        options = QtGui.QHBoxLayout()
+        self.show_nodes = QtGui.QCheckBox('노드 보기')
+        self.show_nodes.setToolTip('스페이스바를 누르는 동안 노드와 핸들을 표시합니다.')
         self.overlay = QtGui.QCheckBox('원본 겹치기')
-        self.overlay.toggled.connect(self.paint_preview)
-        layout.addWidget(self.overlay, 3, 0)
+        self.collapse = QtGui.QCheckBox('핸들 접기')
+        self.collapse.setToolTip('곡선을 짧은 직선으로 바꿉니다.')
+        self.simplify = QtGui.QCheckBox('윤곽 단순화')
+        self.save_mask = QtGui.QCheckBox('원본 마스크 저장')
+        self.save_mask.setToolTip('적용할 때 원본을 빈 마스크에 복사합니다.')
+        for box in (self.show_nodes, self.overlay):
+            box.toggled.connect(self.paint_preview)
+        for box in (self.collapse, self.simplify):
+            box.toggled.connect(self.schedule)
+        for box in (self.show_nodes, self.overlay, self.collapse, self.simplify, self.save_mask):
+            options.addWidget(box)
+        options.addStretch()
+        layout.addLayout(options, 4, 0, 1, 2)
         self.shuffle = self.button('다른 무늬', self.vary)
-        layout.addWidget(self.shuffle, 3, 1)
+        layout.addWidget(self.shuffle, 4, 2)
         self.notice = QtGui.QLabel()
         self.notice.setWordWrap(True)
         self.notice.hide()
-        layout.addWidget(self.notice, 4, 0, 1, 2)
+        layout.addWidget(self.notice, 5, 0, 1, 3)
+
+        self.strip = QtGui.QTableWidget(1, 0)
+        self.strip.setAccessibleName('저장한 시안')
+        self.strip.horizontalHeader().hide()
+        self.strip.verticalHeader().hide()
+        self.strip.setShowGrid(False)
+        self.strip.setSelectionMode(QtGui.QAbstractItemView.SingleSelection)
+        self.strip.setEditTriggers(QtGui.QAbstractItemView.NoEditTriggers)
+        self.strip.setHorizontalScrollMode(QtGui.QAbstractItemView.ScrollPerPixel)
+        self.strip.setVerticalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOff)
+        self.strip.setIconSize(QtCore.QSize(148, 148))
+        self.strip.setRowHeight(0, 156)
+        self.strip.setFixedHeight(176)
+        self.strip.currentCellChanged.connect(self.select_card)
+        self.strip.hide()
+        layout.addWidget(self.strip, 6, 0, 1, 3)
+
         footer = QtGui.QHBoxLayout()
         footer.addWidget(self.button('초기화', self.reset))
+        self.remove_button = self.button('시안 삭제', self.remove_card)
+        footer.addWidget(self.remove_button)
         footer.addStretch()
+        self.add_button = self.button('시안 추가', self.add_card)
+        self.batch_button = self.button('6개 생성', self.generate)
+        footer.addWidget(self.add_button)
+        footer.addWidget(self.batch_button)
+        footer.addSpacing(12)
         footer.addWidget(self.button('닫기', self.close))
         self.apply_button = self.button('적용', self.commit)
         footer.addWidget(self.apply_button)
-        layout.addLayout(footer, 5, 0, 1, 2)
-        self.finished.connect(lambda _: self.timer.stop())
+        layout.addLayout(footer, 7, 0, 1, 3)
+        self.finished.connect(self.stop)
         self.load()
 
     @staticmethod
@@ -508,115 +679,302 @@ class LetteringDialog(QtGui.QDialog):
         button.clicked.connect(action)
         return button
 
-    def values(self):
-        return tuple(s.value if self.groups[i // 4].isChecked() else 0
-                     for i, s in enumerate(self.spins))
+    def settings(self):
+        return Settings(tuple(s.value for s in self.spins),
+                        tuple(g.isChecked() for g in self.groups), self.seeds,
+                        self.collapse.isChecked(), self.simplify.isChecked())
+
+    def locks_state(self):
+        return tuple(lock.isChecked() for lock in self.locks)
+
+    def update_buttons(self):
+        for lock, seed in zip(self.locks, self.seeds):
+            lock.setText('시드 고정  ·  {}'.format(seed))
+        vary = (self.letter is not None and not self.remaining and
+                any(self.settings().variable(self.locks_state())))
+        self.shuffle.setEnabled(vary)
+        self.batch_button.setEnabled(vary)
+        self.batch_button.setText('생성 중 {}/6'.format(BATCH - self.remaining)
+                                  if self.remaining else '6개 생성')
+        self.add_button.setEnabled(self.preview is not None and not self.remaining)
+        self.apply_button.setEnabled(self.preview is not None and not self.remaining)
+        self.remove_button.setVisible(bool(self.cards))
+        self.remove_button.setEnabled(self.strip.currentColumn() >= 0 and not self.remaining)
 
     def message(self, text=''):
         self.notice.setText(text)
         self.notice.setVisible(bool(text))
 
-    def load(self):
+    def stop(self, *_):
         self.timer.stop()
+        self.batch_timer.stop()
+        self.remaining = 0
+        self.peeking = False
+
+    def navigate(self, direction):
+        font, glyph = fl.CurrentFont(), fl.CurrentGlyph()
+        if font is not None and glyph is not None and glyph.name:
+            index = glyph.index + direction
+            if 0 <= index < len(font):
+                package = fl.flWorkspace.instance().currentPackage
+                target = package[font[index].name]
+                fl.flItems.requestGlyphActivate(font.id, target.fgGlyphId)
+        self.load()
+
+    def load(self, after_apply=False):
+        self.stop()
         self.letter = self.preview = None
-        self.apply_button.setEnabled(False)
+        self.cards = []
+        self.strip.setColumnCount(0)
+        self.strip.hide()
         self.canvas.clear()
-        self.heading.clear()
+        self.before.clear()
+        self.before_title.setText('원본')
+        self.after_title.setText('미리보기')
+        fg = fl.CurrentGlyph()
+        # A valid fgGlyph may be falsey even when it contains outlines.
+        name = fg.name if fg is not None else ''
+        self.heading.setText(name)
+        self.heading.setToolTip(name)
+        self.previous.setEnabled(bool(name and fg.index > 0))
+        self.next.setEnabled(bool(name and fg.index + 1 < len(fl.CurrentFont())))
         try:
             self.letter = Letter()
         except Exception as error:
             self.message(str(error))
-            self.shuffle.setEnabled(False)
+            self.update_buttons()
             return
         self.heading.setText(self.letter.label)
         self.heading.setToolTip(self.letter.label)
-        self.refresh_preview()
+        # Cache only settings and preview paths. Discard stale source revisions.
+        key = tuple(self.letter.signature[:3])
+        signature, cards = self.history.get(key, (None, []))
+        self.cards = cards if signature == self.letter.signature else []
+        if not self.cards:
+            self.history.pop(key, None)
+        self.restore_strip()
+        if after_apply:
+            self.message('적용했습니다.')
+            self.paint_preview()
+            self.update_buttons()
+        else:
+            self.refresh_preview()
+
+    def restore(self, settings):
+        self.seeds = settings.seeds
+        for group, checked in zip(self.groups, settings.enabled):
+            group.setChecked(checked)
+        for spin, value in zip(self.spins, settings.values):
+            spin.setValue(value)
+        self.collapse.setChecked(settings.collapse)
+        self.simplify.setChecked(settings.simplify)
+        if self.letter:
+            self.refresh_preview()
+        else:
+            self.update_buttons()
 
     def reset(self):
-        self.seed = 7
-        for group in self.groups:
-            group.setChecked(True)
-        for spin, value in zip(self.spins, DEFAULTS):
-            spin.setValue(value)
-        self.schedule()
+        self.stop()
+        for lock in self.locks:
+            lock.setChecked(False)
+        self.restore(Settings())
+
+    def lock_changed(self, *_):
+        self.batch_timer.stop()
+        self.remaining = 0
+        self.update_buttons()
+
+    def next_variant(self):
+        self.serial += 1
+        return self.settings().variant(self.locks_state(), self.serial)
 
     def vary(self):
-        self.seed += 1
+        self.seeds = self.next_variant().seeds
         self.schedule()
 
     def schedule(self, *_):
+        self.stop()
         self.preview = None
-        self.apply_button.setEnabled(False)
+        self.update_buttons()
         if self.letter:
             self.timer.start(45)
 
     def refresh_preview(self):
         self.timer.stop()
         self.preview = None
-        self.apply_button.setEnabled(False)
-        values = self.values()
-        self.shuffle.setEnabled(any(values[2:5]))
         self.message()
+        settings = self.settings()
+        values = settings.controls()
         try:
-            if any(values[:5]) or values[7]:
-                self.preview = self.letter.render(values, self.seed)
+            if any(values[:5]) or values[7] or settings.collapse or settings.simplify:
+                self.preview = self.letter.render(settings)
                 if self.letter.multiple:
                     self.message('현재 레이어만 바뀝니다. 다른 마스터와 노드 구성이 달라질 수 있습니다.')
-            self.paint_preview()
-            self.apply_button.setEnabled(self.preview is not None)
         except Exception as error:
-            self.preview = None
             self.message(str(error))
-            self.paint_preview()
+        self.mark_card()
+        self.paint_preview()
+        self.update_buttons()
 
     def paint_preview(self, *_):
         if not self.letter:
             return
         original = self.letter.original
         path = self.preview[0] if self.preview else original
-        bounds = original.boundingRect()
-        size = 720
-        zoom = min(550 / max(1, bounds.width(), bounds.height()),
-                   690 / max(1, path.boundingRect().width(), path.boundingRect().height()))
-        image = QtGui.QPixmap(size, size)
-        image.fill(QtGui.QColor('white'))
-        painter = QtGui.QPainter()
-        painter.begin(image)
+        show = self.show_nodes.isChecked() or self.peeking
+        source = self.letter.nodes
+        result = result_nodes(self.preview[1]) if self.preview else source
+        for label, title, nodes in ((self.before_title, '원본', source),
+                                    (self.after_title, '미리보기', result)):
+            label.setText(title + ('  ·  노드 {}개'.format(sum(map(len, nodes))) if show else ''))
+        self.before.setPixmap(picture(original, original, self.size_px, source if show else None,
+                                      frame=path))
+        self.canvas.setPixmap(picture(original, path, self.size_px, result if show else None,
+                                      self.overlay.isChecked() and self.preview is not None))
+
+    def keyPressEvent(self, event):
+        if event.key() == QtCore.Qt.Key_Space:
+            if not event.isAutoRepeat():
+                self.peeking = True
+                self.paint_preview()
+            event.accept()
+        else:
+            super().keyPressEvent(event)
+
+    def keyReleaseEvent(self, event):
+        if event.key() == QtCore.Qt.Key_Space:
+            if not event.isAutoRepeat():
+                self.peeking = False
+                self.paint_preview()
+            event.accept()
+        else:
+            super().keyReleaseEvent(event)
+
+    def insert_thumbnail(self, column, settings, path):
+        image = picture(self.letter.original, path, 148)
+        item = QtGui.QTableWidgetItem()
+        item.setIcon(QtGui.QIcon(image))
+        item.setToolTip('시안 {}  ·  획 시드 {}  ·  질감 시드 {}'.format(column + 1, *settings.seeds))
+        self.strip.setItem(0, column, item)
+        self.strip.setColumnWidth(column, 159)
+        return item
+
+    def restore_strip(self):
+        self.strip.blockSignals(True)
         try:
-            painter.setRenderHint(QtGui.QPainter.Antialiasing)
-            painter.translate(size / 2, size / 2)
-            painter.scale(zoom, zoom)
-            painter.translate(-bounds.center().x(), -bounds.center().y())
-            painter.fillPath(path, QtGui.QBrush(QtGui.QColor('#171717')))
-            if self.preview and self.overlay.isChecked():
-                painter.strokePath(original, QtGui.QPen(QtGui.QColor('#2689ed'), 2.2 / zoom))
+            self.strip.setColumnCount(0)
+            self.strip.setColumnCount(len(self.cards))
+            for i, (settings, path) in enumerate(self.cards):
+                self.insert_thumbnail(i, settings, path)
         finally:
-            painter.end()
-        image.setDevicePixelRatio(2.)
-        self.canvas.setPixmap(image)
+            self.strip.blockSignals(False)
+        self.strip.setVisible(bool(self.cards))
+
+    def mark_card(self):
+        settings = self.settings()
+        index = next((i for i, (saved, _) in enumerate(self.cards) if saved == settings), -1)
+        self.strip.blockSignals(True)
+        try:
+            self.strip.setCurrentCell(0 if index >= 0 else -1, index)
+            if index < 0:
+                self.strip.clearSelection()
+        finally:
+            self.strip.blockSignals(False)
+
+    def select_card(self, row, column, *_):
+        if row == 0 and 0 <= column < len(self.cards):
+            self.stop()
+            self.restore(self.cards[column][0])
+
+    def remove_card(self):
+        index = self.strip.currentColumn()
+        if 0 <= index < len(self.cards):
+            self.cards.pop(index)
+            self.restore_strip()
+            self.mark_card()
+            self.update_buttons()
+
+    def append_card(self, settings, path):
+        index = len(self.cards)
+        if not index:
+            signature = self.letter.signature
+            self.history[tuple(signature[:3])] = (signature, self.cards)
+        self.cards.append((settings, path))
+        self.strip.setColumnCount(index + 1)
+        item = self.insert_thumbnail(index, settings, path)
+        self.strip.show()
+        self.strip.scrollToItem(item)
+
+    def add_card(self):
+        if self.preview:
+            settings = self.settings()
+            if not any(s == settings for s, _ in self.cards):
+                self.append_card(settings, self.preview[0])
+            self.mark_card()
+            self.update_buttons()
+
+    def generate(self):
+        # Yield between candidates so the user can change settings or leave the glyph.
+        if self.timer.isActive():
+            self.refresh_preview()
+        self.remaining = BATCH
+        self.attempts = 0
+        self.update_buttons()
+        self.batch_timer.start(1)
+
+    def generate_one(self):
+        if not self.remaining:
+            return
+        settings = self.next_variant()
+        self.attempts += 1
+        try:
+            path, _ = self.letter.render(settings)
+        except ValueError as error:
+            if self.attempts >= 3 * BATCH:
+                self.message('{}개 생성됨. {}'.format(BATCH - self.remaining, error))
+                self.remaining = 0
+        except Exception as error:
+            self.remaining = 0
+            self.message(str(error))
+        else:
+            self.append_card(settings, path)
+            self.remaining -= 1
+        if self.remaining:
+            self.batch_timer.start(1)
+        self.update_buttons()
 
     def commit(self):
         if not self.preview:
             return
         self.apply_button.setEnabled(False)
         try:
-            self.letter.apply(self.preview[1])
+            self.letter.apply(self.preview[1], self.save_mask.isChecked())
         except Exception as error:
             self.message(str(error))
+            self.update_buttons()
             return
-        self.accept()
+        self.load(after_apply=True)
 
 
 def show_lettering():
-    # Keep one dialog across menu invocations, including MW Manager and Script Shelf.
     old = getattr(sys, '_mw_stroke_texture', None)
-    if old is not None:
+    if old is not None and getattr(old, 'version', None) == app_version:
         old.load()
         old.show()
         old.raise_()
         old.activateWindow()
         return
     dialog = LetteringDialog()
+    if old is not None:
+        if old.visible and hasattr(old, 'seed'):
+            dialog.serial = max(dialog.serial, old.seed)
+            dialog.restore(Settings(tuple(s.value for s in old.spins),
+                                    tuple(g.isChecked() for g in old.groups),
+                                    (old.seed, old.seed)))
+            dialog.overlay.setChecked(old.overlay.isChecked())
+        old.close()
+        # Keep the previous PythonQt timer owner alive until FontLab exits.
+        dialog.previous_version = old
     sys._mw_stroke_texture = dialog
     dialog.show()
 

@@ -47,3 +47,41 @@ class OutlineTests(unittest.TestCase):
         for a, b in lettering.edges(segments):
             self.assertIn(len(a), (2, 4))
             self.assertEqual(a[-1], b[0])
+
+    def test_straight_segments_and_simplified_fit(self):
+        values = [v / 100 for v in lettering.DEFAULTS]
+        points = self.loop.deform(values, 140, 7)
+        lines = lettering.fit(points, lines_only=True)
+        simple = lettering.fit(points, tolerance=5.5, lines_only=True)
+        self.assertTrue(all(len(segment) == 2 for segment in lines))
+        self.assertLess(len(simple), len(lines))
+        self.assertEqual(lines[-1][-1], lines[0][0])
+
+    def test_handle_display_counts_each_on_curve_node_once(self):
+        contour = [(0j, 10j, 10+10j, 10), (10, 0j)]
+        self.assertEqual(lettering.result_nodes([[contour]]),
+                         [[(0j, True), (10j, False), (10+10j, False), (10, True)]])
+
+
+class CandidateTests(unittest.TestCase):
+    def test_each_lock_keeps_its_own_seed(self):
+        original = lettering.Settings(seeds=(2, 3), collapse=True, simplify=True)
+        for locks, seeds in [((False, False), (11, 11)), ((True, False), (2, 11)),
+                             ((False, True), (11, 3)), ((True, True), (2, 3))]:
+            with self.subTest(locks=locks):
+                self.assertEqual(original.variant(locks, 11), original._replace(seeds=seeds))
+        self.assertEqual(original.seeds, (2, 3))
+
+    def test_six_variants_keep_hidden_values(self):
+        saved = lettering.Settings(enabled=(False, True))
+        batch = [saved.variant((False, False), i) for i in range(8, 14)]
+        self.assertEqual(len(set(batch)), 6)
+        for card in batch:
+            self.assertEqual(card.controls()[:4], (0,) * 4)
+            self.assertEqual(card.seeds[0], 7)
+            self.assertEqual(card._replace(enabled=(True, True)).controls(), lettering.DEFAULTS)
+
+    def test_nonrandom_effects_only_cannot_generate_duplicates(self):
+        settings = lettering.Settings(values=(75, 20, 0, 0, 0, 40, 30, 60))
+        self.assertFalse(any(settings.variable((False, False))))
+        self.assertEqual(settings.variant((False, False), 91), settings)
