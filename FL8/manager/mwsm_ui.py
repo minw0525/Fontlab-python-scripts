@@ -82,6 +82,7 @@ class ManagerWindow:
         self.rows = []
         self.errors = {}
         self.checked = set()
+        self.picks = {}
         self.section = 'scripts'
         self.filter = 'all'
         self.detail_dialog = None
@@ -138,10 +139,10 @@ class ManagerWindow:
             control.setChecked(key == self.filter)
             self.filters[key] = control
             toolbar.addWidget(control)
-        self.select_all = button('모두 선택', self.select_updates)
+        toolbar.addStretch()
+        self.select_all = button('모두 선택', self.toggle_all)
         self.select_all.hide()
         toolbar.addWidget(self.select_all)
-        toolbar.addStretch()
         self.reload = button('새로고침', self.refresh)
         toolbar.addWidget(self.reload)
         layout.addLayout(toolbar)
@@ -189,9 +190,9 @@ class ManagerWindow:
             control.setChecked(name == key)
         self.render()
 
-    def select_updates(self):
-        self.checked = {p['id'] for p in self.rows} if self.filter == 'updates' else set()
-        self.render()
+    def toggle_all(self):
+        self.checked = set() if self.checked == self.picks.keys() else set(self.picks)
+        self.update_primary()
 
     def start(self, job, done=None):
         if self.busy:
@@ -282,15 +283,17 @@ class ManagerWindow:
         return [p for p in self.rows if p['id'] in self.checked]
 
     def choose(self, key, control):
-        checked = value(control, 'checked')
-        control.setText('✓' if checked else '')
-        if checked:
+        if value(control, 'checked'):
             self.checked.add(key)
         else:
             self.checked.discard(key)
         self.update_primary()
 
     def update_primary(self):
+        for key, pick in self.picks.items():
+            pick.setChecked(key in self.checked)
+            pick.setText('✓' if key in self.checked else '')
+        self.select_all.setText('모두 해제' if self.checked == self.picks.keys() else '모두 선택')
         selected = self.selected()
         if not selected:
             self.primary.setText('선택 설치')
@@ -329,7 +332,6 @@ class ManagerWindow:
             self.tabs[section].setToolTip('업데이트 가능 %d개' % len(ids) if ids else '')
         pending = updates[self.section]
         self.filters['updates'].setText('업데이트 %d' % len(pending) if pending else '업데이트')
-        self.select_all.setVisible(self.filter == 'updates' and bool(pending))
         self.manual_shelf = False
         items = {p['id']: p for p in catalog.get(self.section, [])}
         for key, record in state['packages'].items():
@@ -342,7 +344,7 @@ class ManagerWindow:
         rows = QtGui.QVBoxLayout(content)
         rows.setContentsMargins(0, 0, 6, 0)
         rows.setSpacing(0)
-        selectable = set()
+        self.picks = {}
         for p in items.values():
             key = p['id']
             record = state['packages'].get(key)
@@ -361,8 +363,6 @@ class ManagerWindow:
             self.rows.append(p)
             pinned = bool(record and record['pinned'])
             enabled = not reason and not pinned and (not record or update)
-            if enabled:
-                selectable.add(key)
             status = '업데이트 가능' if update else ('설치됨' if record else '미설치')
             if manual:
                 status = '개별 설치됨'
@@ -378,11 +378,12 @@ class ManagerWindow:
             line = QtGui.QHBoxLayout(row)
             line.setContentsMargins(4, 16, 6, 16)
             line.setSpacing(14)
-            pick = QtGui.QPushButton('✓' if key in self.checked else '')
+            pick = QtGui.QPushButton('')
             pick.setObjectName('pick')
             pick.setAutoDefault(False)
             pick.setCheckable(True)
-            pick.setChecked(key in self.checked)
+            if enabled:
+                self.picks[key] = pick
             pick.setFixedSize(22, 22)
             pick.setEnabled(enabled)
             pick.setAccessibleName(p['name'] + ' 설치 선택')
@@ -413,7 +414,8 @@ class ManagerWindow:
             more.setAccessibleName(p['name'] + ' 상세 정보')
             line.addWidget(more)
             rows.addWidget(row)
-        self.checked.intersection_update(selectable)
+        self.checked.intersection_update(self.picks)
+        self.select_all.setVisible(len(self.picks) > 1)
         if not self.rows:
             empty = label('업데이트할 항목이 없습니다.' if self.filter == 'updates' else ('설치된 항목이 없습니다.' if self.filter == 'installed' else '표시할 항목이 없습니다.'), 'muted')
             empty.setContentsMargins(4, 32, 4, 32)

@@ -39,7 +39,7 @@ import uuid
 REPOSITORY = 'minw0525/Fontlab-python-scripts'
 RAW = 'https://raw.githubusercontent.com/' + REPOSITORY + '/'
 CATALOG_URL = RAW + 'main/FL8/manifest.json'
-RUNTIME_VERSION = '0.3.1'
+RUNTIME_VERSION = '0.3.2'
 HTTPS_FALLBACK = None
 MANAGER_REPAIR = None  # Only a standalone installer can pin an exact replacement pair.
 MAX_FILE = 32 * 1024 * 1024

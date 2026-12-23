@@ -8,6 +8,8 @@
 2. MW Manager의 **Scripts** 탭에서 필요한 스크립트를 선택하고 **선택한 N개 설치**를 누릅니다.
 3. FontLab의 **Scripts → MW Scripts** 메뉴에서 실행합니다.
 
+**모두 선택**을 누르면 현재 목록에서 설치하거나 업데이트할 수 있는 항목이 모두 체크됩니다.
+
 매니저는 **Scripts → MW Manager**에서 다시 엽니다. 설치한 항목이 메뉴에 없으면 **Scripts → Refresh Scripts**를 누릅니다.
 
 <img src="../Documentation/images/FL8/mw-manager.png" alt="MW Manager의 Scripts 탭에서 스크립트 두 개를 선택한 화면" width="640">
