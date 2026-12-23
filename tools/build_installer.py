@@ -40,7 +40,7 @@ def _mw_install():
     sys.modules["mwsm_core"].MANAGER_REPAIR = %r
     from mwsm_host import environment
     from mwsm_ui import show_manager
-    return show_manager(environment(), bootstrap=True)
+    return show_manager(environment(installing=True), bootstrap=True)
 
 try:
     _mw_install()

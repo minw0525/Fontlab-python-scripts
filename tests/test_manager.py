@@ -2,13 +2,15 @@ import copy
 import importlib.util
 import json
 import os
+import runpy
 from pathlib import Path
 import sys
 import subprocess
 import tempfile
 import threading
 import unittest
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'FL8' / 'manager'))
@@ -34,6 +36,69 @@ def manager_package(version='0.1.0'):
         p['files'].append(f)
         data[source_url(p, f)] = contents
     return p, data
+
+
+class FontLabPathTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory(prefix='한글 MW ')
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.default = self.root / 'Documents' / 'FontLab' / 'FontLab 8'
+        self.prefs = SimpleNamespace(dataPath='', dataPathDefault=str(self.default))
+        host = SimpleNamespace(flPreferences=SimpleNamespace(instance=lambda: self.prefs))
+        qt = SimpleNamespace(QtCore=SimpleNamespace(qVersion=lambda: ''),
+                             QtGui=SimpleNamespace(QDialog=True, QTableWidget=True, QProgressBar=True))
+        modules = patch.dict(sys.modules, fontlab=host, PythonQt=qt)
+        modules.start()
+        self.addCleanup(modules.stop)
+
+    def test_installer_uses_default_when_no_path_is_configured(self):
+        from mwsm_host import environment
+        with self.assertRaises(ManagerError):
+            environment()
+        self.assertFalse(self.default.exists())
+        self.assertEqual(environment(installing=True)['user_data'], str(self.default))
+        self.assertTrue(self.default.is_dir())
+        self.assertEqual(environment()['user_data'], str(self.default))
+
+    def test_redirected_documents_take_precedence(self):
+        from mwsm_host import environment
+        custom = self.root / 'OneDrive - 디자인' / '문서' / 'FontLab 8'
+        self.prefs.dataPath = custom.as_posix()
+        env = environment(installing=True)
+        self.assertEqual(Store(env['user_data']).user_data, custom.resolve())
+        self.assertFalse(self.default.exists())
+
+    def test_shelf_add_and_replace_start_in_scripts(self):
+        gui = sys.modules['PythonQt'].QtGui
+        gui.QToolButton = gui.QTabBar = gui.QFrame = object
+        gui.QFileDialog = Mock()
+        dialog = gui.QFileDialog.return_value
+        dialog.exec.return_value = False
+        source = ROOT / 'FL8/Extensions/Script Shelf/Script Shelf.vfpy'
+        shelf = runpy.run_path(str(source), run_name='fl8_script_shelf')
+        for button, mode, base in [('AddButton', gui.QFileDialog.ExistingFiles, self.default),
+                                   ('ScriptButton', gui.QFileDialog.ExistingFile, self.root / '한글 경로')]:
+            scripts = base / 'Scripts'
+            scripts.mkdir(parents=True)
+            if base != self.default:
+                self.prefs.dataPath = str(base)
+            dialog.reset_mock()
+            shelf[button].choose(Mock())
+            dialog.setFileMode.assert_called_once_with(mode)
+            dialog.setDirectory.assert_called_once_with(scripts.as_posix())
+
+    def test_invalid_paths_do_not_install_elsewhere(self):
+        from mwsm_host import environment
+        bad = self.root / 'file'
+        bad.touch()
+        for value in ('', 'relative', str(bad)):
+            self.prefs.dataPath = value
+            self.prefs.dataPathDefault = ''
+            with self.subTest(value=value), self.assertRaises(ManagerError) as raised:
+                environment(installing=True)
+            if value:
+                self.assertIn(value, str(raised.exception))
 
 
 class StoreTests(unittest.TestCase):
@@ -301,7 +366,6 @@ s.remove('sample')
             self.store.install(m, manager=True, repair=True)
 
     def test_extension_lifecycle_and_startup(self):
-        from types import SimpleNamespace
         from mwsm_core import STARTUP
         from mwsm_host import _sessions
         m = self.install_manager()
@@ -338,6 +402,26 @@ s.remove('sample')
         self.assertEqual(hook.read_bytes(), original + STARTUP)
         self.store.remove('script-shelf')
         self.assertEqual(hook.read_bytes(), original)
+
+    def test_default_path_launches_shelf_after_upgrading_old_hooks(self):
+        from mwsm_core import PREVIOUS_STARTUP, STARTUP
+        from mwsm_host import _sessions
+        manager = self.install_manager()
+        self.store.install(self.shelf())
+        self.store.wrapper_path().write_bytes(wrapper(legacy=True))
+        hook = self.root / 'initScript.py'
+        hook.write_bytes(b'# user\r\n' + PREVIOUS_STARTUP.replace(b'\n', b'\r\n'))
+        self.store.install(manager, manager=True, repair=True)
+        self.store.install(self.shelf('1.0.2'))
+        self.assertEqual(hook.read_bytes(), b'# user\r\n' + STARTUP.replace(b'\n', b'\r\n'))
+        prefs = SimpleNamespace(dataPath='', dataPathDefault=str(self.root))
+        host = SimpleNamespace(flPreferences=SimpleNamespace(instance=lambda: prefs), flGlyphInfo=object())
+        qt = SimpleNamespace(QtCore=SimpleNamespace(qVersion=lambda: ''),
+                             QtGui=SimpleNamespace(QDialog=True, QTableWidget=True, QProgressBar=True))
+        with patch.dict(sys.modules, fontlab=host, PythonQt=qt, mwsm_ui=SimpleNamespace(show_manager=None)):
+            self.addCleanup(_sessions.pop, 'script-shelf', None)
+            exec(hook.read_bytes(), {})
+            self.assertEqual(host.started, 'fl8_script_shelf')
 
     def test_manual_shelf_needs_consent_and_preserves_other_code(self):
         from mwsm_core import LEGACY_SHELF, STARTUP
@@ -387,7 +471,7 @@ s.remove('sample')
     def test_runtime_file_path_assets_and_module_cache(self):
         from mwsm_host import run_package, _sessions
         p = self.install(files={'Run.py': b'from helper import text\nresult = text()\n',
-                                'helper/__init__.py': b'from pathlib import Path\ndef text():\n return Path(__file__).with_name("data.txt").read_text()\n',
+                                'helper/__init__.py': b'from pathlib import Path\ndef text():\n return Path(__file__).with_name("data.txt").read_text(encoding="utf-8")\n',
                                 'helper/data.txt': '한글'.encode()})
         original = sys.path[:]
         try:
@@ -548,7 +632,7 @@ class ValidationTests(unittest.TestCase):
     def test_installer_matches_sources(self):
         sys.path.insert(0, str(ROOT / 'tools'))
         from build_installer import build
-        self.assertEqual((ROOT / 'FL8' / 'MW_install_FL8.vfpy').read_text(), build())
+        self.assertEqual((ROOT / 'FL8' / 'MW_install_FL8.vfpy').read_text(encoding='utf-8'), build())
 
 
 if __name__ == '__main__':

@@ -1,18 +1,22 @@
 name: MW Manager tests
 on:
   push:
-    paths: ['FL8/manager/**', 'tools/**', 'tests/**', 'FL8/MW_install_FL8.vfpy', '.github/workflows/manager-tests.yml']
+    paths: ['FL8/manager/**', 'FL8/Extensions/Script Shelf/**', 'tools/**', 'tests/**', 'FL8/MW_install_FL8.vfpy', '.github/workflows/manager-tests.yml']
   pull_request:
-    paths: ['FL8/manager/**', 'tools/**', 'tests/**', 'FL8/MW_install_FL8.vfpy', '.github/workflows/manager-tests.yml']
+    paths: ['FL8/manager/**', 'FL8/Extensions/Script Shelf/**', 'tools/**', 'tests/**', 'FL8/MW_install_FL8.vfpy', '.github/workflows/manager-tests.yml']
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     strategy:
       matrix:
+        os: [ubuntu-latest]
         python: ['3.10', '3.11']
+        include:
+          - os: windows-latest
+            python: '3.11'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

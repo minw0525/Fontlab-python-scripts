@@ -8,19 +8,30 @@ import sys
 from mwsm_core import ManagerError, Store, safe_path
 
 
-def environment():
+def environment(*, installing=False):
     import fontlab
     from PythonQt import QtCore, QtGui
     try:
-        value = fontlab.flPreferences.instance().dataPath
+        prefs = fontlab.flPreferences.instance()
+        value = prefs.dataPath or prefs.dataPathDefault
     except Exception as exc:
         raise ManagerError('사용자 데이터 경로 API를 사용할 수 없습니다: ' + str(exc)) from exc
-    if not value or not Path(str(value)).expanduser().is_dir():
-        raise ManagerError('FontLab 사용자 데이터 경로가 유효하지 않습니다')
+    if not value:
+        raise ManagerError('FontLab 설정의 General에서 사용자 데이터 폴더를 지정하세요.')
+    folder = Path(value).expanduser()
+    if not folder.is_absolute():
+        raise ManagerError(f'FontLab 설정의 General에서 절대 경로를 지정하세요: {folder}')
+    if installing:
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            raise ManagerError(f'FontLab 사용자 데이터 폴더를 만들 수 없습니다: {folder}\n{exc}') from exc
+    if not folder.is_dir():
+        raise ManagerError(f'FontLab 사용자 데이터 폴더를 확인하세요: {folder}')
     for name in ('QDialog', 'QTableWidget', 'QProgressBar'):
         if not hasattr(QtGui, name):
             raise ManagerError('필수 PythonQt 기능 없음: ' + name)
-    return {'user_data': str(Path(str(value)).expanduser()), 'python': sys.version,
+    return {'user_data': str(folder), 'python': sys.version,
             'platform': platform.platform(), 'qt': QtCore.qVersion(),
             'fontlab': str(getattr(fontlab, '__version__', '버전 API 미제공'))}
 

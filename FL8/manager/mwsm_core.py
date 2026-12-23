@@ -30,6 +30,7 @@ import stat
 import sys
 import tempfile
 import threading
+import textwrap
 import time
 import unicodedata
 import urllib.parse
@@ -39,7 +40,7 @@ import uuid
 REPOSITORY = 'minw0525/Fontlab-python-scripts'
 RAW = 'https://raw.githubusercontent.com/' + REPOSITORY + '/'
 CATALOG_URL = RAW + 'main/FL8/manifest.json'
-RUNTIME_VERSION = '0.3.2'
+RUNTIME_VERSION = '0.3.3'
 HTTPS_FALLBACK = None
 MANAGER_REPAIR = None  # Only a standalone installer can pin an exact replacement pair.
 MAX_FILE = 32 * 1024 * 1024
@@ -56,7 +57,7 @@ if not hasattr(fontlab.flGlyphInfo, 'isEditable'):
     fl8_script_shelf.install()
 # END Script Shelf FL8
 """
-STARTUP = b"""# BEGIN MW Manager FL8
+PREVIOUS_STARTUP = b"""# BEGIN MW Manager FL8
 import fontlab
 if not hasattr(fontlab.flGlyphInfo, 'isEditable'):
     try:
@@ -68,6 +69,18 @@ if not hasattr(fontlab.flGlyphInfo, 'isEditable'):
         print('MW Manager:', _mw_error)
 # END MW Manager FL8
 """
+
+
+# Keep recognizing the exact pre-0.3.3 launchers without accepting edited files.
+DATA_PATH = """_mw_prefs = fontlab.flPreferences.instance()
+_mw_data = Path(_mw_prefs.dataPath or _mw_prefs.dataPathDefault).expanduser()
+if not _mw_data.is_absolute():
+    raise RuntimeError("Invalid FontLab user data path")
+"""
+STARTUP = PREVIOUS_STARTUP.replace(
+    b"        _mw_launcher = Path(fontlab.flPreferences.instance().dataPath)",
+    (textwrap.indent(DATA_PATH, "        ") + "        _mw_launcher = _mw_data").encode("ascii"),
+)
 
 
 class ManagerError(Exception):
@@ -326,15 +339,19 @@ def validate_state(s):
     return s
 
 
-def wrapper(package_id=None, header=None):
+def wrapper(package_id=None, header=None, *, legacy=False):
     name = 'MW Manager' if package_id is None else 'MW · ' + token(package_id)
     header = header or '#FLM: ' + name
     if not header.startswith('#FLM:') or any(ord(c) < 32 for c in header):
         raise ManagerError('잘못된 메뉴 이름')
     startup = package_id is None and header == '#FLM: MW Manager'
+    if legacy:
+        root = ('from fontlab import flPreferences\n'
+                '_mw_root = Path(flPreferences.instance().dataPath) / "script_manager"\n')
+    else:
+        root = 'import fontlab\n' + DATA_PATH + '_mw_root = _mw_data / "script_manager"\n'
     return (header + '\n' + MARKER +
-            'from pathlib import Path\nimport json, runpy\nfrom fontlab import flPreferences\n'
-            '_mw_root = Path(flPreferences.instance().dataPath) / "script_manager"\n'
+            'from pathlib import Path\nimport json, runpy\n' + root +
             '_mw_state = json.loads((_mw_root / "state.json").read_text(encoding="utf-8"))\n'
             '_mw_version = _mw_state["manager"]["active_version"]\n'
             'if not isinstance(_mw_version, str) or not _mw_version or any(c not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-" for c in _mw_version) or _mw_version in (".", ".."):\n'
@@ -348,7 +365,7 @@ def wrapper(package_id=None, header=None):
 def shelf_registration(data):
     normalized = data.replace(b'\r\n', b'\n')
     markers = (b'Script Shelf FL8', b'MW Manager FL8', b'fl8_script_shelf')
-    for block in (LEGACY_SHELF, STARTUP):
+    for block in (LEGACY_SHELF, PREVIOUS_STARTUP, STARTUP):
         if normalized.count(block) == 1:
             rest = normalized.replace(block, b'')
             if not any(marker in rest for marker in markers):
@@ -382,9 +399,9 @@ class Store:
         path = self.startup_file()
         original = path.read_bytes() if path.exists() else b''
         block = shelf_registration(original)
-        if record and block != STARTUP:
+        if record and block not in (PREVIOUS_STARTUP, STARTUP):
             raise ManagerError('MW Manager 시작 코드를 확인하세요: initScript.py')
-        if not record and (block == STARTUP or (block == LEGACY_SHELF) != convert):
+        if not record and block != (LEGACY_SHELF if convert else None):
             raise ManagerError('시작 등록이 변경되었습니다. 새로고침 후 다시 시도하세요.')
         replacement = b'' if remove else STARTUP
         if block:
@@ -633,11 +650,12 @@ class Store:
     def check_wrapper(self, package_id, allow_missing=False):
         path = self.wrapper_path(package_id)
         record = self.read_state()['packages'].get(package_id, {}) if package_id else {}
-        content = wrapper(package_id, record.get('wrapper', {}).get('header'))
         if path.exists():
-            if package_id is None and path.is_file() and path.read_bytes() == wrapper(None, '#FLM: MW Script Manager'):
-                return path
-            if not path.is_file() or path.read_bytes() != content:
+            header = record.get('wrapper', {}).get('header')
+            accepted = [wrapper(package_id, header), wrapper(package_id, header, legacy=True)]
+            if package_id is None:
+                accepted.extend(wrapper(None, '#FLM: MW Script Manager', legacy=old) for old in (True, False))
+            if not path.is_file() or path.read_bytes() not in accepted:
                 raise ManagerError('기존 파일과 충돌합니다 (자동 덮어쓰기 금지): ' + str(path))
         elif not allow_missing:
             raise ManagerError('실행 래퍼가 없습니다: ' + str(path))
