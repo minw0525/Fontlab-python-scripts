@@ -4,7 +4,7 @@ import runpy
 import sys
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 
 SCRIPT = Path(__file__).resolve().parents[1] / 'FL8' / 'Scripts' / 'Stroke_and_Texture.py'
@@ -85,3 +85,50 @@ class CandidateTests(unittest.TestCase):
         settings = lettering.Settings(values=(75, 20, 0, 0, 0, 40, 30, 60))
         self.assertFalse(any(settings.variable((False, False))))
         self.assertEqual(settings.variant((False, False), 91), settings)
+
+
+class DialogTests(unittest.TestCase):
+    def test_close_does_not_receive_clicked_flag(self):
+        button = Mock()
+        closed = []
+        core = SimpleNamespace(Qt=SimpleNamespace(TabFocus=1))
+        with patch.dict(lettering.LetteringDialog.button.__globals__, QtCore=core), \
+                patch.object(qt.QtGui, 'QPushButton', return_value=button, create=True):
+            lettering.LetteringDialog.button('닫기', lambda: closed.append(True))
+        button.clicked.connect.call_args.args[0](False)
+        self.assertEqual(closed, [True])
+
+    def test_space_is_consumed_before_child_buttons(self):
+        dialog = object.__new__(lettering.LetteringDialog)
+        dialog.peeking = False
+        dialog.paint_preview = Mock()
+        target = Mock()
+        core = SimpleNamespace(QEvent=SimpleNamespace(KeyPress=6, KeyRelease=7),
+                               Qt=SimpleNamespace(Key_Space=32))
+        event = Mock()
+        event.key.return_value = 32
+        with patch.dict(dialog.eventFilter.__globals__, QtCore=core):
+            for kind, repeat, held in [(6, False, True), (7, True, True),
+                                       (6, True, True), (7, False, False)]:
+                event.type.return_value = kind
+                event.isAutoRepeat.return_value = repeat
+                self.assertTrue(dialog.eventFilter(target, event))
+                self.assertEqual(dialog.peeking, held)
+        self.assertEqual(dialog.paint_preview.call_count, 2)
+        target.click.assert_not_called()
+
+    def test_source_events_only_reload_a_changed_visible_preview(self):
+        dialog = object.__new__(lettering.LetteringDialog)
+        dialog.visible = True
+        dialog.letter = SimpleNamespace(signature=[1, 2, 3])
+        dialog.load = Mock()
+        signature = Mock(return_value=[1, 2, 3])
+        with patch.dict(dialog.sync_source.__globals__, current=lambda: (), inspect_layer=signature):
+            dialog.sync_source()
+            dialog.load.assert_not_called()
+            signature.return_value = [1, 2, 4]
+            dialog.sync_source()
+            dialog.visible = False
+            dialog.sync_source()
+        dialog.load.assert_called_once_with()
+        self.assertEqual(signature.call_count, 2)

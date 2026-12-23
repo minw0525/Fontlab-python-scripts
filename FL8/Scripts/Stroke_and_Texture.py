@@ -11,7 +11,7 @@ import fontlab as fl
 from PythonQt import QtCore, QtGui
 
 
-app_version = '1.1.0'
+app_version = '1.1.1'
 TITLE = 'Stroke and Texture'
 GROUPS = (
     ('획 굵기', ('굵기', '획 대비', '필압 변화', '획의 휨')),
@@ -327,20 +327,20 @@ def inspect_layer(glyph, layer, package):
     signature = [package.id, glyph.id, layer.id, layer.advanceWidth, package.upm]
     for shape in layer.shapes:
         if shape.contentLocked or shape.shapeData.referenceCount > 1:
-            raise ValueError('잠금이나 요소 연결을 해제한 후 다시 불러오세요.')
+            raise ValueError('잠금이나 요소 연결을 해제한 후 글립을 다시 선택하세요.')
         if (shape.isComponent or shape.hasComponents or shape.shapeData.isComposite
                 or shape.shapeBuilder is not None or not shape.hasContours):
             raise ValueError('컴포넌트나 효과가 없는 일반 윤곽 글립을 선택하세요.')
         t = shape.transform
         if not t.isAffine() or not t.isInvertible():
-            raise ValueError('요소 변환을 확정한 다음 다시 불러오세요.')
+            raise ValueError('요소 변환을 확정한 다음 글립을 다시 선택하세요.')
         signature.append((shape.id, t.m11(), t.m12(), t.m21(), t.m22(), t.dx(), t.dy()))
         for contour in shape.contours:
             if not contour.closed:
-                raise ValueError('열린 윤곽을 닫은 다음 다시 불러오세요.')
+                raise ValueError('열린 윤곽을 닫은 다음 글립을 다시 선택하세요.')
             nodes = contour.nodes()
             if any(node.isSmartAngle() for node in nodes):
-                raise ValueError('스마트 코너를 일반 윤곽으로 변환한 뒤 다시 불러오세요.')
+                raise ValueError('스마트 코너를 일반 윤곽으로 변환한 뒤 글립을 다시 선택하세요.')
             signature.append(tuple((p.x, p.y, p.type, p.smooth) for p in nodes))
     return signature
 
@@ -425,7 +425,7 @@ class Letter:
     def apply(self, groups, save_mask=False):
         glyph, layer, package = current()
         if self.signature != inspect_layer(glyph, layer, package):
-            raise ValueError('글립이나 레이어가 바뀌었습니다. 현재 글립을 다시 불러오세요.')
+            raise ValueError('글립이나 레이어가 바뀌었습니다. 글립을 다시 선택하세요.')
         if save_mask:
             mask = layer.getMaskLayer(False)
             if mask is not None and (mask.shapesCount or mask.isLocked or mask.isLockedI):
@@ -450,7 +450,7 @@ class Letter:
             copy.contours = converted
             replacements.append((shape, copy))
         if not replacements or len(replacements) != layer.shapesCount:
-            raise ValueError('현재 글립을 다시 불러오세요.')
+            raise ValueError('글립을 다시 선택하세요.')
         # On a freshly opened glyph FontLab may not have captured state 0 yet.
         if not glyph.hasHistoryStates:
             glyph.checkInitHistoryState(glyph.currentHistoryState())
@@ -536,7 +536,7 @@ def picture(original, path, size, nodes=None, overlay=False, frame=None):
 
 class LetteringDialog(QtGui.QDialog):
     version = app_version
-    size_px = 332
+    size_px = 318
 
     def __init__(self):
         super().__init__()
@@ -555,45 +555,115 @@ class LetteringDialog(QtGui.QDialog):
         self.batch_timer.setSingleShot(True)
         self.batch_timer.timeout.connect(self.generate_one)
         self.remaining = 0
+        self.sync_timer = QtCore.QTimer(self)
+        self.sync_timer.setSingleShot(True)
+        self.sync_timer.timeout.connect(self.sync_source)
+        self.source_signals = []
         self.groups, self.spins, self.locks = [], [], []
+        self.seed_labels = []
         layout = QtGui.QGridLayout(self)
-        layout.setSpacing(9)
+        layout.setContentsMargins(16, 14, 16, 14)
         layout.setSizeConstraint(QtGui.QLayout.SetFixedSize)
-        header = QtGui.QHBoxLayout()
-        self.previous = self.button('이전 글립', lambda: self.navigate(-1))
-        self.next = self.button('다음 글립', lambda: self.navigate(1))
-        header.addWidget(self.previous)
-        self.heading = QtGui.QLabel()
-        self.heading.setSizePolicy(QtGui.QSizePolicy.Ignored, QtGui.QSizePolicy.Preferred)
-        self.heading.setAlignment(QtCore.Qt.AlignCenter)
-        header.addWidget(self.heading, 1)
-        header.addWidget(self.next)
-        layout.addLayout(header, 0, 0, 1, 2)
-        layout.addWidget(self.button('현재 글립 불러오기', self.load), 0, 2)
+        layout.setHorizontalSpacing(16)
+        layout.setVerticalSpacing(12)
+        workspace = QtGui.QVBoxLayout()
+        workspace.setSpacing(10)
+        workspace.addLayout(self.navigation())
+        workspace.addLayout(self.comparison())
+        workspace.addLayout(self.candidate_actions())
+        layout.addLayout(workspace, 0, 0)
+        layout.addLayout(self.effect_controls(), 0, 1)
+        self.strip = self.candidate_strip()
+        layout.addWidget(self.strip, 1, 0, 1, 2)
+        line = QtGui.QFrame()
+        line.setFrameShape(QtGui.QFrame.HLine)
+        line.setFrameShadow(QtGui.QFrame.Sunken)
+        layout.addWidget(line, 2, 0, 1, 2)
+        layout.addLayout(self.footer(), 3, 0, 1, 2)
 
+        # Filter only our own widgets. Space in FontLab's editor still pans the canvas.
+        for widget in (self,) + self.findChildren('QWidget'):
+            widget.installEventFilter(self)
+        self.load()
+
+    @staticmethod
+    def title(text):
+        label = QtGui.QLabel(text)
+        font = QtGui.QFont(label.font)
+        font.setBold(True)
+        label.setFont(font)
+        return label
+
+    @staticmethod
+    def button(title, action):
+        button = QtGui.QPushButton(title)
+        button.setAutoDefault(False)
+        button.setFocusPolicy(QtCore.Qt.TabFocus)
+        # PythonQt passes clicked(bool) to native slots, including QWidget.close().
+        button.clicked.connect(lambda *_: action())
+        return button
+
+    def navigation(self):
+        row = QtGui.QHBoxLayout()
+        row.setSpacing(6)
+        self.previous = self.button('‹  이전', lambda: self.navigate(-1))
+        self.next = self.button('다음  ›', lambda: self.navigate(1))
+        for button, name in ((self.previous, '이전 글립'), (self.next, '다음 글립')):
+            button.setAccessibleName(name)
+            button.setToolTip(name)
+            row.addWidget(button)
+        row.addSpacing(6)
+        self.heading = self.title('')
+        self.heading.setSizePolicy(QtGui.QSizePolicy.Ignored, QtGui.QSizePolicy.Preferred)
+        row.addWidget(self.heading, 1)
+        self.show_nodes = QtGui.QCheckBox('노드 보기')
+        self.show_nodes.setToolTip('스페이스바를 누르는 동안 노드와 핸들을 표시합니다.')
+        self.overlay = QtGui.QCheckBox('원본 겹치기')
+        for box in (self.show_nodes, self.overlay):
+            box.toggled.connect(self.paint_preview)
+            row.addSpacing(6)
+            row.addWidget(box)
+        return row
+
+    def comparison(self):
+        panels = QtGui.QGridLayout()
+        panels.setHorizontalSpacing(12)
+        panels.setVerticalSpacing(5)
         self.before, self.canvas = QtGui.QLabel(), QtGui.QLabel()
-        self.before_title, self.after_title = QtGui.QLabel('원본'), QtGui.QLabel('미리보기')
+        self.before_title, self.after_title = self.title('원본'), self.title('미리보기')
+        self.shuffle = self.button('다른 무늬', self.vary)
         for i, (label, canvas) in enumerate(((self.before_title, self.before),
                                              (self.after_title, self.canvas))):
             canvas.setFixedSize(self.size_px, self.size_px)
-            layout.addWidget(label, 1, i)
-            layout.addWidget(canvas, 2, i, 2, 1)
+            canvas.setAccessibleName(label.text)
+            row = QtGui.QHBoxLayout()
+            row.addWidget(label)
+            row.addStretch()
+            if i:
+                row.addWidget(self.shuffle)
+            panels.addLayout(row, 0, i)
+            panels.addWidget(canvas, 1, i)
+        return panels
 
+    def effect_controls(self):
         controls = QtGui.QVBoxLayout()
+        controls.setSpacing(10)
         for title, labels in GROUPS:
             box = QtGui.QGroupBox(title)
             box.setCheckable(True)
             box.setChecked(True)
             grid = QtGui.QGridLayout(box)
             grid.setVerticalSpacing(5)
+            grid.setHorizontalSpacing(10)
+            grid.setColumnMinimumWidth(0, 60)
             for row, label in enumerate(labels):
                 i = len(self.spins)
                 slider = QtGui.QSlider(QtCore.Qt.Horizontal)
-                slider.setMinimumWidth(124)
+                slider.setMinimumWidth(132)
                 spin = QtGui.QSpinBox()
                 spin.setSuffix('%')
                 spin.setKeyboardTracking(False)
-                spin.setMinimumWidth(78)
+                spin.setMinimumWidth(74)
                 for widget in (slider, spin):
                     widget.setAccessibleName(label)
                     widget.setRange(-100 if i == 0 else 0, 100)
@@ -605,79 +675,80 @@ class LetteringDialog(QtGui.QDialog):
                 grid.addWidget(QtGui.QLabel(label), row, 0)
                 grid.addWidget(slider, row, 1)
                 grid.addWidget(spin, row, 2)
-            lock = QtGui.QCheckBox()
+            lock = QtGui.QCheckBox('시드 고정')
             lock.setAccessibleName(title + ' 시드 고정')
             lock.toggled.connect(self.lock_changed)
             self.locks.append(lock)
-            grid.addWidget(lock, 4, 0, 1, 3)
+            seed = QtGui.QLabel()
+            seed.setAlignment(QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter)
+            self.seed_labels.append(seed)
+            grid.addWidget(lock, 4, 0, 1, 2)
+            grid.addWidget(seed, 4, 2)
             box.toggled.connect(self.schedule)
             self.groups.append(box)
             controls.addWidget(box)
-        layout.addLayout(controls, 1, 2, 3, 1)
-
-        options = QtGui.QHBoxLayout()
-        self.show_nodes = QtGui.QCheckBox('노드 보기')
-        self.show_nodes.setToolTip('스페이스바를 누르는 동안 노드와 핸들을 표시합니다.')
-        self.overlay = QtGui.QCheckBox('원본 겹치기')
+        outline = QtGui.QGroupBox('윤곽 처리')
+        options = QtGui.QHBoxLayout(outline)
         self.collapse = QtGui.QCheckBox('핸들 접기')
         self.collapse.setToolTip('곡선을 짧은 직선으로 바꿉니다.')
         self.simplify = QtGui.QCheckBox('윤곽 단순화')
-        self.save_mask = QtGui.QCheckBox('원본 마스크 저장')
-        self.save_mask.setToolTip('적용할 때 원본을 빈 마스크에 복사합니다.')
-        for box in (self.show_nodes, self.overlay):
-            box.toggled.connect(self.paint_preview)
         for box in (self.collapse, self.simplify):
             box.toggled.connect(self.schedule)
-        for box in (self.show_nodes, self.overlay, self.collapse, self.simplify, self.save_mask):
             options.addWidget(box)
-        options.addStretch()
-        layout.addLayout(options, 4, 0, 1, 2)
-        self.shuffle = self.button('다른 무늬', self.vary)
-        layout.addWidget(self.shuffle, 4, 2)
-        self.notice = QtGui.QLabel()
-        self.notice.setWordWrap(True)
-        self.notice.hide()
-        layout.addWidget(self.notice, 5, 0, 1, 3)
+        controls.addWidget(outline)
+        return controls
 
-        self.strip = QtGui.QTableWidget(1, 0)
-        self.strip.setAccessibleName('저장한 시안')
-        self.strip.horizontalHeader().hide()
-        self.strip.verticalHeader().hide()
-        self.strip.setShowGrid(False)
-        self.strip.setSelectionMode(QtGui.QAbstractItemView.SingleSelection)
-        self.strip.setEditTriggers(QtGui.QAbstractItemView.NoEditTriggers)
-        self.strip.setHorizontalScrollMode(QtGui.QAbstractItemView.ScrollPerPixel)
-        self.strip.setVerticalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOff)
-        self.strip.setIconSize(QtCore.QSize(148, 148))
-        self.strip.setRowHeight(0, 156)
-        self.strip.setFixedHeight(176)
-        self.strip.currentCellChanged.connect(self.select_card)
-        self.strip.hide()
-        layout.addWidget(self.strip, 6, 0, 1, 3)
-
-        footer = QtGui.QHBoxLayout()
-        footer.addWidget(self.button('초기화', self.reset))
+    def candidate_actions(self):
+        row = QtGui.QHBoxLayout()
+        self.count = self.title('시안')
+        row.addWidget(self.count)
         self.remove_button = self.button('시안 삭제', self.remove_card)
-        footer.addWidget(self.remove_button)
-        footer.addStretch()
+        row.addWidget(self.remove_button)
+        row.addStretch()
         self.add_button = self.button('시안 추가', self.add_card)
         self.batch_button = self.button('6개 생성', self.generate)
-        footer.addWidget(self.add_button)
-        footer.addWidget(self.batch_button)
-        footer.addSpacing(12)
-        footer.addWidget(self.button('닫기', self.close))
-        self.apply_button = self.button('적용', self.commit)
-        footer.addWidget(self.apply_button)
-        layout.addLayout(footer, 7, 0, 1, 3)
-        self.finished.connect(self.stop)
-        self.load()
+        row.addWidget(self.add_button)
+        row.addWidget(self.batch_button)
+        return row
 
-    @staticmethod
-    def button(title, action):
-        button = QtGui.QPushButton(title)
-        button.setAutoDefault(False)
-        button.clicked.connect(action)
-        return button
+    def candidate_strip(self):
+        strip = QtGui.QTableWidget(1, 0)
+        strip.setAccessibleName('저장한 시안')
+        strip.horizontalHeader().hide()
+        strip.verticalHeader().hide()
+        strip.setShowGrid(False)
+        strip.setSelectionMode(QtGui.QAbstractItemView.SingleSelection)
+        strip.setEditTriggers(QtGui.QAbstractItemView.NoEditTriggers)
+        strip.setHorizontalScrollMode(QtGui.QAbstractItemView.ScrollPerPixel)
+        strip.setVerticalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOff)
+        strip.setIconSize(QtCore.QSize(150, 150))
+        strip.setRowHeight(0, 158)
+        strip.setFixedHeight(176)
+        strip.currentCellChanged.connect(self.select_card)
+        strip.hide()
+        return strip
+
+    def footer(self):
+        row = QtGui.QHBoxLayout()
+        row.setSpacing(10)
+        row.addWidget(self.button('설정 초기화', self.reset))
+        self.notice = QtGui.QLabel()
+        self.notice.setSizePolicy(QtGui.QSizePolicy.Ignored, QtGui.QSizePolicy.Preferred)
+        self.notice.setWordWrap(True)
+        row.addWidget(self.notice, 1)
+        self.save_mask = QtGui.QCheckBox('원본 마스크 저장')
+        self.save_mask.setToolTip('적용할 때 원본을 빈 마스크에 복사합니다.')
+        row.addWidget(self.save_mask)
+        row.addSpacing(8)
+        self.close_button = self.button('닫기', self.close)
+        self.apply_button = self.button('적용', self.commit)
+        font = QtGui.QFont(self.apply_button.font)
+        font.setBold(True)
+        self.apply_button.setFont(font)
+        for button in (self.close_button, self.apply_button):
+            button.setMinimumWidth(78)
+            row.addWidget(button)
+        return row
 
     def settings(self):
         return Settings(tuple(s.value for s in self.spins),
@@ -688,28 +759,29 @@ class LetteringDialog(QtGui.QDialog):
         return tuple(lock.isChecked() for lock in self.locks)
 
     def update_buttons(self):
-        for lock, seed in zip(self.locks, self.seeds):
-            lock.setText('시드 고정  ·  {}'.format(seed))
+        for label, seed in zip(self.seed_labels, self.seeds):
+            label.setText('#{}'.format(seed))
+        self.count.setText('시안 {}개'.format(len(self.cards)) if self.cards else '시안')
         vary = (self.letter is not None and not self.remaining and
                 any(self.settings().variable(self.locks_state())))
         self.shuffle.setEnabled(vary)
         self.batch_button.setEnabled(vary)
         self.batch_button.setText('생성 중 {}/6'.format(BATCH - self.remaining)
                                   if self.remaining else '6개 생성')
-        self.add_button.setEnabled(self.preview is not None and not self.remaining)
+        self.add_button.setEnabled(self.preview is not None and not self.remaining
+                                   and self.strip.currentColumn() < 0)
         self.apply_button.setEnabled(self.preview is not None and not self.remaining)
         self.remove_button.setVisible(bool(self.cards))
         self.remove_button.setEnabled(self.strip.currentColumn() >= 0 and not self.remaining)
 
     def message(self, text=''):
         self.notice.setText(text)
-        self.notice.setVisible(bool(text))
+        self.notice.setToolTip(text)
 
     def stop(self, *_):
         self.timer.stop()
         self.batch_timer.stop()
         self.remaining = 0
-        self.peeking = False
 
     def navigate(self, direction):
         font, glyph = fl.CurrentFont(), fl.CurrentGlyph()
@@ -722,6 +794,7 @@ class LetteringDialog(QtGui.QDialog):
         self.load()
 
     def load(self, after_apply=False):
+        self.sync_timer.stop()
         self.stop()
         self.letter = self.preview = None
         self.cards = []
@@ -832,31 +905,81 @@ class LetteringDialog(QtGui.QDialog):
         self.canvas.setPixmap(picture(original, path, self.size_px, result if show else None,
                                       self.overlay.isChecked() and self.preview is not None))
 
-    def keyPressEvent(self, event):
-        if event.key() == QtCore.Qt.Key_Space:
-            if not event.isAutoRepeat():
-                self.peeking = True
-                self.paint_preview()
-            event.accept()
-        else:
-            super().keyPressEvent(event)
-
-    def keyReleaseEvent(self, event):
-        if event.key() == QtCore.Qt.Key_Space:
-            if not event.isAutoRepeat():
+    def eventFilter(self, watched, event):
+        kind = event.type()
+        types = QtCore.QEvent
+        if watched is self:
+            if kind == types.Show:
+                self.watch_source()
+            elif kind == types.Hide:
+                self.unwatch_source()
+            elif kind == types.WindowActivate:
+                self.queue_sync()
+            elif kind == types.WindowDeactivate and self.peeking:
                 self.peeking = False
                 self.paint_preview()
+        if kind not in (types.KeyPress, types.KeyRelease):
+            return False
+        if event.key() == QtCore.Qt.Key_Space:
+            pressed = kind == types.KeyPress
+            if not event.isAutoRepeat() and self.peeking != pressed:
+                self.peeking = pressed
+                self.paint_preview()
             event.accept()
-        else:
-            super().keyReleaseEvent(event)
+            return True
+        if kind == types.KeyPress and event.key() in (QtCore.Qt.Key_Return, QtCore.Qt.Key_Enter):
+            if isinstance(watched, QtGui.QAbstractButton):
+                watched.click()
+                return True
+            if isinstance(watched, QtGui.QGroupBox) and watched.isCheckable():
+                watched.setChecked(not watched.isChecked())
+                return True
+        return False
+
+    def watch_source(self):
+        if self.source_signals:
+            return
+        items = fl.flItems.instance().qobject
+        for name in ('glyphActivated', 'glyphDeactivated', 'layerActivated', 'glyphsSelectionChanged',
+                     'packageActivated', 'signalPackageClosed', 'historyIndexChanged',
+                     'signalUndoRedo'):
+            signal = getattr(items, name, None)
+            if signal is not None:
+                signal.connect(self.queue_sync)
+                self.source_signals.append(signal)
+        self.queue_sync()
+
+    def unwatch_source(self):
+        for signal in self.source_signals:
+            signal.disconnect(self.queue_sync)
+        self.source_signals.clear()
+        self.sync_timer.stop()
+        self.peeking = False
+        self.stop()
+
+    def queue_sync(self, *_):
+        # A single glyph change can send several signals before its layer is active.
+        if self.visible:
+            self.sync_timer.start(60)
+
+    def sync_source(self):
+        if not self.visible:
+            return
+        if self.letter:
+            try:
+                if self.letter.signature == inspect_layer(*current()):
+                    return
+            except ValueError:
+                pass
+        self.load()
 
     def insert_thumbnail(self, column, settings, path):
-        image = picture(self.letter.original, path, 148)
+        image = picture(self.letter.original, path, 150)
         item = QtGui.QTableWidgetItem()
         item.setIcon(QtGui.QIcon(image))
         item.setToolTip('시안 {}  ·  획 시드 {}  ·  질감 시드 {}'.format(column + 1, *settings.seeds))
         self.strip.setItem(0, column, item)
-        self.strip.setColumnWidth(column, 159)
+        self.strip.setColumnWidth(column, 161)
         return item
 
     def restore_strip(self):
@@ -966,7 +1089,16 @@ def show_lettering():
         return
     dialog = LetteringDialog()
     if old is not None:
-        if old.visible and hasattr(old, 'seed'):
+        if hasattr(old, 'history'):
+            dialog.history = old.history
+            dialog.serial = old.serial
+            dialog.load()
+            dialog.restore(old.settings())
+            for lock, checked in zip(dialog.locks, old.locks_state()):
+                lock.setChecked(checked)
+            for name in ('overlay', 'show_nodes', 'save_mask'):
+                getattr(dialog, name).setChecked(getattr(old, name).isChecked())
+        elif old.visible and hasattr(old, 'seed'):
             dialog.serial = max(dialog.serial, old.seed)
             dialog.restore(Settings(tuple(s.value for s in old.spins),
                                     tuple(g.isChecked() for g in old.groups),
