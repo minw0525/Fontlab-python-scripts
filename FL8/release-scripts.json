@@ -363,7 +363,7 @@
       ]
     },
     {
-      "id": "stroke-and-texture",
+      "id": "roughen-glyphs",
       "name": "Roughen Glyphs",
       "description": "획 굵기와 테두리 질감의 시드를 따로 바꾸거나 고정하고 여러 시안의 노드를 비교",
       "recommended_fontlab": "8.4.2+",
@@ -373,9 +373,9 @@
         "windows"
       ],
       "requirements": [],
-      "entrypoint": "Stroke_and_Texture.py",
+      "entrypoint": "Roughen_Glyphs.py",
       "files": [
-        "FL8/Scripts/Stroke_and_Texture.py",
+        "FL8/Scripts/Roughen_Glyphs.py",
         "FL8/Scripts/LICENSE.txt"
       ]
     },

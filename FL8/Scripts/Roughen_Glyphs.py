@@ -14,7 +14,7 @@ import fontlab as fl
 from PythonQt import QtCore, QtGui
 
 
-app_version = '1.4.0'
+app_version = '1.4.1'
 TITLE = 'Roughen Glyphs'
 app_name = f'Minwoo | {TITLE}'
 LIB_KEY = 'com.Minwoo.RoughenGlyphs'
@@ -1291,7 +1291,7 @@ class LetteringDialog(QtGui.QDialog):
 
 
 def show_lettering():
-    old = getattr(sys, '_mw_stroke_texture', None)
+    old = getattr(sys, '_mw_roughen_glyphs', None)
     if old is not None and getattr(old, 'version', None) == app_version:
         old.load()
         old.show()
@@ -1324,7 +1324,7 @@ def show_lettering():
         old.close()
         # Keep the previous PythonQt timer owner alive until FontLab exits.
         dialog.previous_version = old
-    sys._mw_stroke_texture = dialog
+    sys._mw_roughen_glyphs = dialog
     dialog.show()
 
 

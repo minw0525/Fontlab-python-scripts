@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 
-SCRIPT = Path(__file__).resolve().parents[1] / 'FL8' / 'Scripts' / 'Stroke_and_Texture.py'
+SCRIPT = Path(__file__).resolve().parents[1] / 'FL8' / 'Scripts' / 'Roughen_Glyphs.py'
 qt = SimpleNamespace(QtGui=SimpleNamespace(QDialog=object), QtCore=None)
 with patch.dict(sys.modules, {'fontlab': SimpleNamespace(), 'PythonQt': qt}):
     lettering = SimpleNamespace(**runpy.run_path(str(SCRIPT)))
