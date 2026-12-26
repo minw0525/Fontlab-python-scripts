@@ -22,10 +22,50 @@ del _start_vertical_metrics
 '''
 
 
+def windows_harfbuzz(src, folder):
+    from hashlib import sha256
+    from io import BytesIO
+    from zipfile import ZipFile
+
+    # FontLab 9.1.9829 for Windows has no standalone HarfBuzz DLL.
+    target = folder / 'harfbuzz-win64'
+    hashes = {
+        'libintl-8.dll': '31b67c8259de697edef1b4a3230db7dc83b4a849048313f7bbd6e4cdc5148b34',
+        'libglib-2.0-0.dll': '8f79f1ae992e5a1fc792cf1e5abbbd85ac2e95c57e49896284b09ac35bf428d9',
+        'libharfbuzz-0.dll': 'af026e193b58fefc3d84876e08a03a363829062e5a74310d7f3675af4458b966',
+    }
+    missing = []
+    for name, digest in hashes.items():
+        path = target / name
+        if not path.is_file() or sha256(path.read_bytes()).hexdigest() != digest:
+            missing.append(path)
+    if not missing:
+        return {}
+    if target.is_symlink() or any(path.is_symlink() for path in missing):
+        raise ValueError(f'HarfBuzz 링크 원본을 확인하세요. {target}')
+
+    archive = src / 'harfbuzz-win64-15.2.0.zip'
+    if archive.is_file():
+        data = archive.read_bytes()
+    else:
+        from urllib.request import urlopen
+        url = 'https://github.com/harfbuzz/harfbuzz/releases/download/15.2.0/' + archive.name
+        try:
+            with urlopen(url, timeout=20) as response:
+                data = response.read(6_733_422 + 1)  # Official ZIP size plus one byte to detect excess data.
+        except OSError as error:
+            raise RuntimeError(f'HarfBuzz 다운로드 실패. 설치기 옆에 ZIP을 두고 다시 실행하세요. {url}') from error
+    if sha256(data).hexdigest() != '43c087782785cb87eb487e4347daa48952983551ab66a497fef680717c43f671':
+        raise ValueError(f'{archive.name} SHA-256 불일치. 공식 ZIP을 다시 받으세요.')
+    with ZipFile(BytesIO(data)) as bundle:
+        return {path: bundle.read('harfbuzz-win64/' + path.name) for path in missing}
+
+
 def install_vertical_metrics():
     from hashlib import sha256
     from pathlib import Path
     from tempfile import mkdtemp
+    import sys
     import fontlab as fl
 
     prefs = fl.flPreferences()
@@ -72,6 +112,9 @@ def install_vertical_metrics():
     cache = launcher.with_suffix('.vfpyc')
     if retired and cache.is_file():
         retired.append(cache)
+
+    if sys.platform == 'win32':
+        changes.update(windows_harfbuzz(src, folder))
 
     existing = [path for path in changes if path.exists()]
     if existing or retired:

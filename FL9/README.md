@@ -1,6 +1,6 @@
 # FontLab 9
 
-[저장소 ZIP 다운로드](https://github.com/minw0525/Fontlab-python-scripts/archive/refs/heads/main.zip) 후 압축을 풀고 `FL9` 폴더를 엽니다. macOS FontLab 9.1.9829와 내장 Python 3.11 기준입니다. Windows에서는 확인하지 않았습니다.
+[저장소 ZIP 다운로드](https://github.com/minw0525/Fontlab-python-scripts/archive/refs/heads/main.zip) 후 압축을 풀고 `FL9` 폴더를 엽니다. macOS FontLab 9.1.9829와 내장 Python 3.11 기준입니다. Windows용 FontLab에서 직접 확인한 기능은 아직 없습니다. [Vertical Metrics](Extensions/Vertical%20Metrics/#설치)는 Wine에서 Windows x64용 Python으로 설치와 OpenType 조판을 시험했습니다.
 
 ## 확장 기능
 

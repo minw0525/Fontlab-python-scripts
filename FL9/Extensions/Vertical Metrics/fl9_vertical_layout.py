@@ -1,5 +1,6 @@
 """Shape the proof in source-glyph clusters, keeping live FL9 metrics and outlines."""
 import ctypes as C
+import sys
 from base64 import b64decode
 from io import BytesIO
 from itertools import groupby
@@ -17,8 +18,13 @@ DEFAULTS = {'ccmp', 'locl', 'rlig', 'liga', 'clig', 'calt', 'rclt', 'mark', 'mkm
 
 
 def _bind():
-    folder = Path(QtCore.QCoreApplication.applicationDirPath()).parent / 'Frameworks'
-    hb = C.CDLL(str(folder / 'libharfbuzz.0.dylib'))
+    if sys.platform == 'win32':
+        folder = Path(__file__).resolve().parent / 'harfbuzz-win64'
+        # LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32
+        hb = C.CDLL(str(folder / 'libharfbuzz-0.dll'), winmode=0x100 | 0x800)
+    else:
+        folder = Path(QtCore.QCoreApplication.applicationDirPath()).parent / 'Frameworks'
+        hb = C.CDLL(str(folder / 'libharfbuzz.0.dylib'))
     ptr, uint, integer = C.c_void_p, C.c_uint32, C.c_int32
     def bind(name, result, *args):
         func = getattr(hb, 'hb_' + name)
@@ -46,8 +52,9 @@ def _bind():
 
 try:
     hb = _bind()
-except (AttributeError, OSError):
+except (AttributeError, OSError) as error:
     hb = None
+    print(f'Vertical Metrics: HarfBuzz 로드 실패. 설치기를 다시 실행하세요. {error}')
 
 
 def _font(package, cmap, order, tags):

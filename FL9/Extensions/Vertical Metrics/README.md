@@ -10,12 +10,14 @@
 
 ## 설치
 
-macOS FontLab 9.1.9829와 내장 Python 3.11에서 확인했습니다. TypeRig는 필요 없습니다. Windows에서는 시험하지 않았습니다.
+macOS에서는 FontLab 9.1.9829와 내장 Python 3.11에서 확인했습니다. Windows x64에서는 Wine에서 Windows용 Python 3.11로 설치와 OpenType 조판을 시험했습니다. Windows용 FontLab 안에서의 패널 동작은 아직 확인하지 않았습니다. TypeRig는 필요 없습니다.
 
 1. [저장소 ZIP](https://github.com/minw0525/Fontlab-python-scripts/archive/refs/heads/main.zip)을 풀고 **FL9 → Extensions → Vertical Metrics** 폴더를 엽니다.
 2. 폴더 안의 파일을 함께 둔 상태로 **Install Vertical Metrics.vfpy**를 FontLab 9에서 실행합니다.
 3. 작업을 저장하고 FontLab을 완전히 종료한 뒤 다시 엽니다. 시작할 때 패널이 자동으로 등록됩니다.
 4. **Window → Panels → Custom Panels → Vertical Metrics**에서 패널을 엽니다.
+
+**Windows x64**에서는 처음 설치할 때 [HarfBuzz 15.2.0 공식 ZIP](https://github.com/harfbuzz/harfbuzz/releases/download/15.2.0/harfbuzz-win64-15.2.0.zip)을 자동으로 받아 SHA-256을 확인하고 필요한 DLL 3개만 `Vertical Metrics/harfbuzz-win64/`에 설치합니다. 인터넷 연결이 없거나 다운로드가 차단되면 `harfbuzz-win64-15.2.0.zip`을 압축 그대로 설치기 옆에 두고 실행하세요. 설치된 DLL이 정상이라면 다시 다운로드하지 않습니다.
 
 이전에 설치했다면 새 설치기를 한 번 실행하고 FontLab을 다시 시작하세요. 설치기는 기존 시작 코드를 갱신하고 이전 버전의 Script 메뉴 실행 파일과 캐시를 백업 폴더로 옮깁니다. 직접 수정한 실행 파일은 그대로 둡니다.
 
@@ -87,7 +89,7 @@ macOS FontLab 9.1.9829와 내장 Python 3.11에서 확인했습니다. TypeRig�
 - **liga**를 켜면 합자 하나를 한 글립으로 이동하고 편집할 수 있습니다. 세로 커닝은 **vkrn**을 사용합니다. 가로 커닝 `kern`과 회전 전용 `vrtr`은 비활성으로 표시됩니다.
 - 라틴과 숫자는 기본 방향을 유지합니다. 공백도 `space` 글립의 진행 높이를 따릅니다. **기본값 복원**으로 현재 폰트의 피처 선택을 초기화합니다.
 
-macOS용 FL9의 HarfBuzz로 GSUB·GPOS를 적용합니다. Features 소스 수정은 컴파일 후 반영됩니다. 윤곽과 메트릭은 현재 레이어에서 읽습니다. 가변 GPOS 보간은 지원하지 않습니다.
+macOS에서는 FontLab 내장 HarfBuzz로, Windows에서는 설치기가 준비한 HarfBuzz로 GSUB·GPOS를 적용합니다. Features 소스 수정은 컴파일 후 반영됩니다. 윤곽과 메트릭은 현재 레이어에서 읽습니다. 가변 GPOS 보간은 지원하지 않습니다.
 
 ### 대체자 만들기와 빌드
 
